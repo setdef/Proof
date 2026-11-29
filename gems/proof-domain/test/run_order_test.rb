@@ -23,8 +23,8 @@ class RunOrderTest < Minitest::Test
     assert_breaks(FIRST, queued, placed, queued)
   end
 
-  # Architecture, "Placing a run": "The store itself refuses a second
-  # placement fact for a run", and the run refuses one too.
+  # docs/contributors/design/placement.md, "Placing a run": "The store itself
+  # refuses a second placement fact for a run", and the run refuses one too.
   def test_a_run_is_placed_once
     assert_equal(:running, run_of(queued, placed).state)
     assert_breaks(PLACED_ONCE, queued, placed, placed(runner: "pc-wsl"))

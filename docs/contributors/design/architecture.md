@@ -1,6 +1,6 @@
 # Architecture
 
-How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md) and [Runs](runs.md).
+How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md), [Runs](runs.md), and [Placement](placement.md).
 
 Each section states how Proof is built, then lists the options weighed and why each lost. A measurement is stated with its numbers. The words are [the glossary's](../../glossary.md).
 
@@ -41,42 +41,6 @@ Options weighed:
 - Folders in one gem: no boundary a test can hold, so a dependency in the wrong direction goes unnoticed until someone reads the diff.
 - A separate gem for use cases: each use case has one front end, so nothing shares them, and a gem boundary would only add a version to keep in step.
 - A gem per role: the shared kernel is used by all three, and the roles never ship apart.
-
-### Placing a run
-
-Choosing a run's runner is a domain service. It checks the rules that span runs and hosts: a host's resources counted once across its runners, arrival order, labels, and the share. It then writes one fact to one run. Three things keep the decision safe:
-
-- The store itself refuses a second placement fact for a run.
-- The server's unit of work serializes placement decisions.
-- A host's resources in use are computed from its runs, and never stored on the host, so there is no second copy to disagree with the runs.
-
-What placement must do is in [How Proof works](../../how-proof-works.md#how-the-server-places-a-run).
-
-Options weighed:
-
-- A consistency boundary per host that holds its resources: one placement would write to the host and to the run, so no single boundary would cover it.
-- One consistency boundary for the whole queue: every byte of output would wait on its lock.
-
-#### How placement decides
-
-`Proof::Placement` takes the store of runs, the hosts, and the server's clock by keyword: `runs:`, `hosts:`, and `clock:`. The port `Proof::_Hosts` gives each `Proof::Host` with its share, whether a person is active, and its runners. Each `Proof::Runner` has its OS, the labels it offers after the pool file withholds any, its capacity, and whether it is connected.
-
-- **What is free.** A host's capacity is the most any of its runners reports, of each resource. A new run on a runner can have what is free on the host, after every run the host holds on any of its runners and after what it keeps for a person, and no more than what is free on the runner, after the runs on that runner. The host keeps the memory of its share always, and its CPUs while a person is active. A run counts against a host only while the runner it was placed on is one of the host's, so revoking a runner releases what its runs held.
-- **`place_next`** places one run per call, so one decision is one unit of work. It takes the queued runs earliest first, leaving out any whose cancel was asked for, and places the first one that fits a connected runner of its OS, with every label it needs, and with its CPUs and memory free. Of the runners that fit, the one with the most memory free takes it, then the one with the most CPUs free, then the first runner by name, then the first host by name.
-- **`wait_reasons`** gives each queued run that fits nowhere, and whose cancel wasn't asked for, its nearest reason, from what stops it on each runner of its operating systems: runs holding the host, then a person active there, then no connected runner that could ever take it, then no runner with its labels. A run whose operating systems have no runner waits for one to connect. No reason says that a host needs someone to sign in, because nothing a runner reports says so.
-- **`check`** takes the fact that would queue a run, before it is stored, and raises `Proof::RunFitsNoHostError` when runners take the run's OS and labels but none could ever have its CPUs and memory free: its host's capacity less the memory of the share, within the runner's capacity. Its message names the host whose worst shortfall is the smallest, and lists every resource that host lacks, each a `Proof::Shortfall`. A shortfall is the part of a requested resource that the host could never have free, and a host's worst is the largest of its own. The code compares the part a host could have, `Proof::Shortfall#fraction`, so the host whose smallest part is the largest wins, and a tie goes to the first runner by name, then the first host by name. A run with no runner of its OS, or no runner with its labels, waits instead.
-- **The private helper modules.** `MemberCheck` and `PoolNames` are in [Domain values](domain-values.md). `RunnerChoice`, `WaitCheck`, `ClosestHost`, and `Room` are private constants of `Proof`, and each holds code that a class needs and can't hold itself. `RunnerChoice` and `ClosestHost` hold a service of the domain, kept apart from the class that calls it. `Room` and `WaitCheck` stay apart for a limit of the gate, and so do `RunnerChoice` and `ClosestHost`, beside their reason as domain services. RubyCritic rates a file A only while the complexity of its methods adds up to 50 or less, which is what a bullet below means by a class that would be rated B. Reek flags a method that uses none of its object's state, so a helper that takes its runs and hosts as arguments fails the gate as a private method of a class.
-  - `RunnerChoice` holds the choice in `place_next`: the first queued run that fits, and the runner it goes to, with the order that puts the emptiest runner first. It is a domain service, kept apart from `Placement` so that `Placement` takes the ports and writes the `Placed` fact, which with the choice is what the glossary calls to **place**. Its methods use no state of a `Placement`: they take the queued runs, the hosts, and the runs that hold resources. It stays apart for the gate too: with its methods private in `Placement`, RubyCritic rates `Placement` B, with a complexity of 77.6.
-  - `ClosestHost` holds the choice in `check`: the host whose worst **shortfall** is the smallest, when none could ever take the run, and the error that has that host's name and lists its shortfalls. It is a domain service, kept apart from `Placement` so that `Placement` takes the ports and raises the error. Its methods use no state of a `Placement` either. It stays apart for the gate too: with its methods private in `Placement`, RubyCritic rates `Placement` B, with a complexity of 78.4.
-  - `Room` holds a host's capacity from its runners, and what is left of resources after the runs that hold them and what the host keeps for a person. It stays apart for the gate: it isn't in `Host` because `Host` would then be rated B. The capacity rule is the glossary's rule for a host, so it can move into `Host` once `Host` no longer computes what is free on a runner.
-  - `WaitCheck` holds the verdict on one run for each runner of its operating systems, which is that the run fits or what stops it there, and groups the hosts by verdict. `WaitReason` chooses the nearest verdict, by the order of its kinds, and lists the runs that hold the hosts, because the nearest verdict is its `kind` and the runs are its `runs`. The verdicts aren't in `WaitReason` because it would then be rated B.
-
-Options weighed:
-
-- Placing every run that fits in one call: the unit of work would hold its lock across many writes, and a failure part way through would leave some runs placed and others not.
-- The first runner that fits, by name: it fills one host before the next has any run, so a host someone uses fills while others have room.
-- A runner's capacity without the runs already on it: two runs that each fit WSL could go to it together and need more memory than it has.
-- A capacity for each host from a source of its own: nothing reports one, and a runner in a virtual machine never has more than its host, so the most any runner reports is the host's.
 
 ### Output and artifacts
 

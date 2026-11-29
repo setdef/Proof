@@ -7,8 +7,8 @@ require_relative("test_helper")
 class PlacementTest < Minitest::Test
   include Placing
 
-  # Architecture, "Placing a run": placement "writes one fact to one run",
-  # with the server's time.
+  # docs/contributors/design/placement.md, "Placing a run": placement "writes
+  # one fact to one run", with the server's time.
   def test_placing_a_run_writes_one_placement_with_the_servers_time
     enqueue("aaaaa")
     placed = placement(host("nuc", runner("nuc-linux"))).place_next
@@ -17,9 +17,9 @@ class PlacementTest < Minitest::Test
     assert_equal(:running, runs.find(placed&.id || ID)&.state)
   end
 
-  # Architecture, "Placing a run": the store refuses a fact added at a version
-  # the run no longer has, so placement writes at the version it read, which is
-  # the run's number of facts, not the first.
+  # docs/contributors/design/runs.md, "The store of runs": the store refuses a
+  # fact added at a version the run no longer has, so placement writes at the
+  # version it read, which is the run's number of facts, not the first.
   def test_a_run_is_placed_at_the_version_read
     enqueue("aaaaa")
     read = runs.queued.each { |run| run.define_singleton_method(:version) { 3 } }
