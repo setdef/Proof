@@ -12,7 +12,7 @@ A mistake on the command line raises `Proof::CommandLine::Mistake`, with the par
 
 For a flag the command doesn't take, Ruby's did_you_mean gives the suggestion: `DidYouMean::SpellChecker`, given every switch the command takes there, `-h` and `--help` among them, answers `--os` for `--oss`. A flag written with one dash, or several short flags written together, gets no suggestion, because the letters of short flags are near each other.
 
-In a mistake's message, the flag is the word as the person typed it, or the first letter Proof lacks among short flags written together ([#51](https://github.com/setdef/Proof/issues/51)). `Proof::CommandLine::FlagName` holds that rule.
+In a mistake's message, Proof names the flag by the part of the word before any `=`: a long flag by that part, and short flags written together by the first letter Proof lacks ([#51](https://github.com/setdef/Proof/issues/51)). When Proof lacks none of them, as in `-q=1`, or the first it lacks is a dash, as in `-q-`, it names the whole word as typed, since no letter there is a flag Proof lacks. `Proof::CommandLine::FlagName` holds that rule.
 
 ## Help
 
