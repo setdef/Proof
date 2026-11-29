@@ -1,18 +1,36 @@
 module Proof
-  # How much CPU and memory runners have, and what runs leave free of it.
+  # What the runs on a host leave free of its CPUs and memory.
   #
-  # `Proof::Host` counts a host's capacity from its runners, and what is free
-  # from the runs that hold it. A difference below zero would read as room, so
-  # every subtraction here stops at 0. The arithmetic on one pair of
-  # resources is in `Proof::Resources`. This module is a private constant of
-  # `Proof`.
+  # Placement counts CPUs and memory per host, across all its runners, and a
+  # Windows PC with WSL has two. A host that kept a count of what is in use
+  # would be a second copy of the runs, which could drift from them. This
+  # module counts the runs each time it is asked, so `Proof::Host` stays what
+  # a host is, and this module says what is left of it. A difference below
+  # zero would read as room, so every subtraction here stops at 0. The
+  # arithmetic on one pair of resources is in `Proof::Resources`. This module
+  # is a private constant of `Proof`.
   module Room
-    # The most CPUs and the most memory any of `runners` reports, each on its
-    # own, or none when there are no runners.
-    def self.capacity: (Array[Runner] runners) -> Resources
+    # The runs in `runs` placed on `host` by one of the runners named in
+    # `names`, which are all its runners unless you name fewer. A run placed by
+    # a runner that is no longer the host's, as after it was revoked, isn't
+    # among them.
+    #
+    # - `host`: Host.
+    # - `runs`: an `Array` of runs that hold resources.
+    # - `names`: an `Array` of runner names.
+    def self.holding: (Host host, Array[Run] runs, ?Array[String] names) -> Array[Run]
+
+    # What a new run on `runner` could have now: what is free on `host`, after
+    # the runs in `runs` it holds and after what it keeps for a person, and no
+    # more than what is free on `runner`, after the runs on it. Never below 0.
+    #
+    # - `host`: Host.
+    # - `runner`: Runner, one of the host's.
+    # - `runs`: an `Array` of runs that hold resources.
+    def self.free_on: (Host host, Runner runner, Array[Run] runs) -> Resources
 
     # What is left of `from` after the requests of the runs in `runs` and
     # after `kept`, each resource no lower than 0.
-    def self.free: (Resources from, Array[Run] runs, ?Resources kept) -> Resources
+    private def self.free: (Resources from, Array[Run] runs, ?Resources kept) -> Resources
   end
 end

@@ -24,10 +24,13 @@ A host's capacity is the most any of its runners reports, of each resource, beca
 
 A run counts against a host only while the runner it was placed on is one of the host's, so revoking a runner releases what its runs held.
 
+`Proof::Host` is what the pool says a host is: its runners, its share, and whether a person is active. It answers what depends on those alone: its capacity, what a runner could ever have on it, and what it keeps for a person. What the runs leave free depends on the runs too, so it is the private module `Room`'s, which takes a host and the runs that hold resources and counts them each time it is asked. `Room` holds the rule above that nothing stored on a host counts its runs, and `Proof::Host` holds no run.
+
 Options weighed:
 
 - A runner's capacity without the runs already on it: two runs that each fit WSL could go to it together and need more memory than it has.
 - A capacity for each host from a separate source: nothing reports one, and the most any runner reports is the host's.
+- What is free as methods of `Proof::Host`: the value of a host would take runs as arguments, so a value of the pool would know the shape of a run, and the one rule that keeps the runs as the only count would sit in the class that must not hold them.
 
 ## Choosing the next run and its runner
 

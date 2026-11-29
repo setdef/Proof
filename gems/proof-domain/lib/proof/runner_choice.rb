@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative("room")
+
 module Proof
   module RunnerChoice
     def self.first(queued, hosts, holding)
@@ -24,12 +26,12 @@ module Proof
 
     def self.fits?(queued, pair, holding)
       host, runner = pair
-      runner.connected && runner.takes?(queued) && queued.resources.fits_within?(host.free_on(runner, holding))
+      runner.connected && runner.takes?(queued) && queued.resources.fits_within?(Room.free_on(host, runner, holding))
     end
 
     def self.emptiest_first(pair, holding)
       host, runner = pair
-      free = host.free_on(runner, holding)
+      free = Room.free_on(host, runner, holding)
       [-free.megabytes, -free.cpus, runner.name, host.name]
     end
   end

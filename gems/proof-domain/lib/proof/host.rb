@@ -3,7 +3,6 @@
 require_relative("member_check")
 require_relative("name")
 require_relative("resources")
-require_relative("room")
 require_relative("runner")
 
 module Proof
@@ -26,19 +25,11 @@ module Proof
     end
 
     def capacity
-      Room.capacity(runners)
+      runners.map(&:capacity).reduce(Resources.none, :most)
     end
 
     def spots
       runners.map { |runner| [self, runner] }
-    end
-
-    def holding(runs, names = runners.map(&:name))
-      runs.select { |run| run.placement&.on?(name, names) }
-    end
-
-    def free_on(runner, runs)
-      Room.free(capacity, holding(runs), kept).least(Room.free(runner.capacity, holding(runs, [runner.name])))
     end
 
     def ever_on(runner)

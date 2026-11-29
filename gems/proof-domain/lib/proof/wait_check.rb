@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative("room")
+
 module Proof
   module WaitCheck
     def self.verdicts(queued, hosts, holding)
@@ -27,10 +29,10 @@ module Proof
 
     def self.in_the_way(resources, pair, holding)
       host, runner = pair
-      return :fits if resources.fits_within?(host.free_on(runner, holding))
+      return :fits if resources.fits_within?(Room.free_on(host, runner, holding))
 
       # It could fit this runner some time, so either the runs on its host or the person there are in the way.
-      resources.fits_within?(host.free_on(runner, [])) ? :behind_runs : :person_active
+      resources.fits_within?(Room.free_on(host, runner, [])) ? :behind_runs : :person_active
     end
   end
   private_constant(:WaitCheck)

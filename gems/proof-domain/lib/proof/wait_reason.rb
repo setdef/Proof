@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative("room")
 require_relative("wait_check")
 
 module Proof
@@ -42,7 +43,7 @@ module Proof
 
     def self.holders(hosts, holding)
       # A run is placed on one host, so no run is here twice.
-      held = hosts.flat_map { |host| host.holding(holding) }
+      held = hosts.flat_map { |host| Room.holding(host, holding) }
       held.sort_by! { |run| run.queued.position }
       held.map(&:id)
     end
