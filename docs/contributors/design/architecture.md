@@ -26,7 +26,7 @@ Options weighed:
 
 The domain lives in a gem in this repository, `gems/proof-domain`. It has no runtime dependencies, only Ruby's standard library, and a test fails if the gem loads anything outside itself. Ruby's default gems are part of its standard library, so the test counts one at the version Ruby ships as standard wherever a bundle installed it: Falcon requires the `openssl` gem, and `Gemfile.lock` locks 4.0.2, the version Ruby 4.1.0-preview1 ships, which Bundler installs in the bundle.
 
-A domain service receives its ports by keyword. A port is an RBS interface and nothing more, so an adapter is any object that answers its methods. A port that stores something has a store in memory and a Minitest contract module that every store passes, as [Runs](runs.md#the-contract-every-store-passes) describes for the store of runs.
+A domain service receives its ports by keyword. A port is an RBS interface and nothing more, so an adapter is any object that answers its methods. A port for a store has a store in memory and a Minitest contract module that every store passes, as [Runs](runs.md#the-contract-every-store-passes) describes for the store of runs.
 
 Everything that touches the outside lives in `lib/proof`, and depends on the domain gem, never the reverse: the store of runs on SQLite, the project as Git, the readers of the pool file and the project file, the runner's key, the command line, and the server.
 
