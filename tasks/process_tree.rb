@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# The processes that descend from one process, as ps lists them at one moment, to stop them together.
+# The processes that descend from one process, as pgrep lists them, to stop them together.
 #
-# A process whose parent has exited has another parent by then, so it isn't found. ps is the one way to list another
-# process's children that macOS and Linux share.
+# A process whose parent has exited has another parent by then, so it isn't found. pgrep lists another process's
+# children on macOS and Linux alike, one generation for each call. ps lists them too, but on macOS a computer under
+# heavy load made one ps of every process wait for half a minute, where pgrep answered in a tenth of a second.
 #
 # === Examples
 #
@@ -16,7 +17,10 @@ class ProcessTree
 
   # The processes that descend from the process +pid+.
   def self.below(pid)
-    new(descendants(pid, table))
+    found = []
+    parents = [pid]
+    found.concat(parents = children(parents)) until parents.empty?
+    new(found)
   end
 
   # The processes with the IDs +pids+.
@@ -25,7 +29,7 @@ class ProcessTree
   end
 
   # Sends SIGTERM to each process, and waits up to five seconds for every one of them to end. A process that ended
-  # after ps listed it, as ps itself has, gets no signal.
+  # after pgrep listed it gets no signal.
   def stop
     signaled = @pids.select { |pid| signal("TERM", pid) }
     POLLS.times do
@@ -35,18 +39,11 @@ class ProcessTree
     end
   end
 
-  # Each process's ID and its parent's ID, as ps lists them.
-  def self.table
-    IO.popen(%w[ps -A -o pid= -o ppid=], &:read).lines.map { |line| line.split.map { |number| Integer(number) } }
+  # The IDs of the processes whose parents are the processes +parents+. pgrep never lists itself.
+  def self.children(parents)
+    IO.popen(["pgrep", "-P", parents.join(",")], &:read).split.map { |number| Integer(number) }
   end
-  private_class_method(:table)
-
-  # The IDs of the processes that descend from the process +pid+, in +table+, a list of ID and parent ID pairs.
-  def self.descendants(pid, table)
-    children = table.filter_map { |child, parent| child if parent == pid }
-    children + children.flat_map { |child| descendants(child, table) }
-  end
-  private_class_method(:descendants)
+  private_class_method(:children)
 
   # Sends +name+ to the process +pid+, and whether it is still there to get it.
   private def signal(name, pid)
