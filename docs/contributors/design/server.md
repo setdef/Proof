@@ -68,14 +68,14 @@ Options weighed:
 
 ## The pool file it watches
 
-`Proof::Server::CurrentPoolFile` holds the pool file the server uses and the mistake that `proof status` shows. It reads each text whole with `Proof::PoolFileReader`, which builds every value before it returns any, so a text with a mistake on any line leaves the last version that had none in use, and becomes the mistake, with its path and line. A text with no mistake becomes the pool file and clears the mistake. Before the first text with no mistake there is no pool file, so a server that starts with a mistake runs no runs. A file the server can't read, such as one that isn't there, is a mistake with no line, and the last good version stays in use. The port is the pool file's, or 7443, the page's default, when no version has been read without a mistake ([#130](https://github.com/setdef/Proof/issues/130)). How the reader reads the file is in [Pool and project files](pool-and-project-files.md).
+`Proof::Server::PoolFileWatch` polls the pool file: it reads the whole text when the server starts and every second after, and hands it to `Proof::Server::CurrentPoolFile` only when it differs from the last text it read, so an edit takes effect for the next run without a restart. `CurrentPoolFile` holds the version in use and the mistake that `proof status` shows. `Proof::PoolFileReader` builds every value before it returns any, so no part of a version with a mistake is ever used, and the last version that had none stays in use until someone fixes the file. How the reader reads the file is in [Pool and project files](pool-and-project-files.md).
 
-`Proof::Server::PoolFileWatch` reads the file on each check, which the server makes when it starts and every second after, and gives the text to `CurrentPoolFile` when it differs from the last text it read, so an edit takes effect for the next run without a restart. It compares the text, not the file's time or size, so an edit within one tick of the file system's clock, a copy that keeps the old time, and an edit that keeps the size are all read. For each text it reads, it writes what it made of it to standard error.
+A server that starts with a mistake has no version to keep, so it runs no runs. It also listens on the default port that the pool file's page gives, so a command or a runner set to another port can't reach it to see the mistake ([#130](https://github.com/setdef/Proof/issues/130)).
 
 Options weighed:
 
 - Notices of a change from the operating system, through the `listen` gem: it loads `rb-inotify` on Linux or `rb-fsevent` on macOS, with `ffi`, a gem with a native extension, and runs extra threads, for one file of a few kilobytes.
-- Comparing the file's modification time: two saves within one tick of the clock, or a copy that keeps the old time, would go unread.
+- Comparing the file's modification time: two saves within one tick of the file system's clock, or a copy that keeps the old time, would go unread, and comparing its size as well still misses such an edit when it keeps the size.
 - Reading the file again on `SIGHUP`, as nginx and sshd do: the pool file's page says the server reads the file whenever it changes, with nothing for a person to send.
 - Reading the file only before each placement: a mistake would show only when a run arrives, and a lower share would place nothing until something else asked for a placement.
 
