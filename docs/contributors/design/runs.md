@@ -11,13 +11,13 @@ Each fact is a separate value under `Proof::Run`. Each final state is a fact of 
 Two of those rules are easy to get wrong:
 
 - **`canceled` needs no placement,** because the glossary's `canceled` covers a run that is still `queued` and ends with no runner. Such a run holds nothing, and placement never places it.
-- **`lost` can be followed by one fact,** that the run's processes ended. Until then the run still holds its host's CPUs and memory, so a host never runs more than it has. A run holds its host's CPUs and memory while it is `running`, and while it is `lost` until its processes end.
+- **`lost` can be followed by one fact,** that the run's processes ended. A run holds its host's CPUs and memory while it is `running`, and while it is `lost` until its processes end, so a host never runs more than it has.
 
 Options weighed:
 
 - A record of plain fields with a version number: it meets every requirement in [What the server keeps of a run](../../how-proof-works.md#what-the-server-keeps-of-a-run), but it can't show afterwards how a run reached `succeeded`, and nothing in it fails when a field is edited by hand.
 - One fact for every final state, with the state as a field: every rule about an ending would test the field, where with a class per state each rule checks for its class.
-- The run's settings from the project file, `Proof::RunSettings`, in the fact that queues the run: they give every setting as optional, so placement would test for an OS that can't be missing, and they hold each task's command, which placement never reads. The fact holds the operating systems, labels, and resources alone.
+- The run's settings from the project file, `Proof::RunSettings`, in the fact that queues the run: they give every setting as optional, so placement would test for an OS that can't be missing, and they hold each task's command, which placement never reads. The fact holds the run's queue position, and of its settings only the operating systems, labels, and resources.
 - An exit status alone, with a signal written as 128 plus its number: a command that exits with 137 and one killed by signal 9 would be one fact.
 - A second cancel fact for a second `TERM`: it records nothing new, and records are bounded per run.
 
