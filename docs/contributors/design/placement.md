@@ -16,7 +16,7 @@ Options weighed:
 
 ## Its ports
 
-`Proof::Placement` takes the store of runs, the hosts, and the server's clock by keyword, as every domain service takes its ports. The port `Proof::_Hosts` gives each `Proof::Host` as the server sees it now: from the pool file, its runners, its share, and the labels it withholds, and from each runner's latest report, the runner's operating system, labels, and capacity, whether it is connected, and whether a person is active at the host. Placement reads no pool file and no report itself, so its tests build hosts as values.
+`Proof::Placement` takes the store of runs, the hosts, and the server's clock by keyword, as every domain service takes its ports. The port `Proof::_Hosts` gives every host of the pool as a `Proof::Host` value, with its runners, its share, and whether a person is active there, so placement decides from what the hosts are now and reads no file and no runner itself. Its tests build hosts as values.
 
 ## What is free on a host
 
