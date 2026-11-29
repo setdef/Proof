@@ -9,8 +9,8 @@ class SqliteRunsTest < Minitest::Test
   include Proof::Testing::RunsContract
   include SqliteRunsHelper
 
-  # Architecture, "A run as a consistency boundary": "A record changed behind Proof's back therefore fails to load,
-  # instead of reporting a pass."
+  # docs/contributors/design/runs.md, "A run as a consistency boundary": "A record changed behind Proof's back
+  # therefore fails to load, instead of reporting a pass."
   def test_a_record_changed_behind_its_back_fails_to_load
     runs = FIXTURES.storing(build_runs, FIXTURES.run(later: [FIXTURES.placed]))
     insert(runs, 3, Proof::Run::Succeeded.new(at: FIXTURES::AT))

@@ -98,7 +98,7 @@ ThreadSafety/NewThread:
     merge:
       - Exclude
   # A contract module checks a store under two threads at once, as
-  # architecture.md requires of every store, so it starts the threads.
+  # docs/contributors/design/runs.md requires of every store, so it starts the threads.
   Exclude:
     - "gems/proof-domain/lib/proof/testing/**/*.rb"
     # The test of the busy handler holds the file's write lock in one thread, counts the ticks of a second while a

@@ -147,9 +147,9 @@ class RunOrderTest < Minitest::Test
     assert_breaks(PROCESSES, queued, placed, processes_ended)
   end
 
-  # Architecture, "A run as a consistency boundary": "The run's constructor
-  # checks every rule about a run", so a rule broken anywhere in the list is
-  # found, not only at its end.
+  # docs/contributors/design/runs.md, "A run as a consistency boundary": "The
+  # run's constructor checks every rule about a run", so a rule broken
+  # anywhere in the list is found, not only at its end.
   def test_a_rule_broken_in_the_middle_of_the_list_is_found
     assert_breaks(PLACED_ONCE, queued, placed, placed, started)
   end

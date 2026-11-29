@@ -1,6 +1,6 @@
 # Architecture
 
-How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md).
+How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md) and [Runs](runs.md).
 
 Each section states how Proof is built, then lists the options weighed and why each lost. A measurement is stated with its numbers. The words are [the glossary's](../../glossary.md).
 
@@ -41,43 +41,6 @@ Options weighed:
 - Folders in one gem: no boundary a test can hold, so a dependency in the wrong direction goes unnoticed until someone reads the diff.
 - A separate gem for use cases: each use case has one front end, so nothing shares them, and a gem boundary would only add a version to keep in step.
 - A gem per role: the shared kernel is used by all three, and the roles never ship apart.
-
-### A run as a consistency boundary
-
-A run is stored as an append-only list of facts, each with the server's time. The run's constructor checks every rule about a run, including when the run is rebuilt from storage. A record changed behind Proof's back therefore fails to load, instead of reporting a pass. The list also shows afterwards how a run reached `succeeded`. Which states a run can pass through, and what each ending needs, are in [the glossary](../../glossary.md#run-states) and [How Proof works](../../how-proof-works.md#how-a-run-ends), and the facts record them.
-
-Options weighed:
-
-- A record of plain fields with a version number: it meets every requirement in [What the server keeps of a run](../../how-proof-works.md#what-the-server-keeps-of-a-run), but it can't show afterwards how a run reached `succeeded`, and nothing in it fails when a field is edited by hand.
-
-#### The facts and the store of runs
-
-`Proof::Run` is built from its ID and its facts, and compared by its ID. Each fact is a `Data` value under `Proof::Run`, with the time on the server's clock as `at`:
-
-| Fact | Holds | Comes |
-| --- | --- | --- |
-| `Queued` | The queue position, the operating systems the run may go to, the labels it needs, and the CPUs and memory it requests | First, and only first |
-| `Placed` | The host and the runner | Once |
-| `CommandStarted` | Nothing more | Once, after `Placed` |
-| `CommandEnded` | An exit status or a signal, never both | Once, after `CommandStarted` |
-| `OutputCompleted` | The number of bytes | Once, after `CommandEnded` |
-| `ArtifactsKept` | Nothing more | Once, after `CommandEnded`, and never with `ArtifactsNotKept` |
-| `ArtifactsNotKept` | Why: `no_match`, `over_limit`, `refused_path`, or `short_of_space` | Once: for space after `Placed` and before `CommandStarted`, for any other reason after `CommandEnded` |
-| `CancelAsked` | Nothing more | Once, any time before a final state |
-| `Succeeded`, `Failed`, `TimedOut`, `OutOfMemory`, `Canceled`, `Lost` | Nothing more | Once, as the final state |
-| `ProcessesEnded` | Nothing more | Once, after `Lost`, the only fact a final state can be followed by |
-
-Each final state is allowed only after the facts it needs: `Succeeded` after a command that exited with 0, the whole output, and kept artifacts; `Failed` after the whole output and a status other than 0 or unkept artifacts, or after artifacts left unkept for space; `TimedOut` and `OutOfMemory` after the command started; `Canceled` after a cancel was asked for; `Lost` after the run was placed. A run holds its host's CPUs and memory while it is `running`, and while it is `lost` until its processes end. `Canceled` needs no placement, because the glossary's `canceled` covers a run that is still `queued` and ends with no runner. Such a run holds nothing, and placement never places it: `place_next` and `wait_reasons` skip a queued run whose cancel was asked for. A run that has a runner is `canceled` when its runner ends it. [How Proof works](../../how-proof-works.md#how-a-run-ends) says what `proof` exits with for a run that someone else canceled.
-
-The store of runs is the port `Proof::_Runs`. It adds a fact only at the version the caller read, the run's number of facts, refuses a second placement whatever the version, refuses a second run at one queue position, and rebuilds each run from its facts on every read. `Proof::InMemory::Runs` keeps the facts in a `Hash` behind a mutex. `Proof::Testing::RunsContract` is the Minitest module every store passes, with two tests that run two threads at once and one that reopens the store over the same storage. One thread's call usually ends before the other's starts, so a store passes those two even with no lock. A store's test can define `build_runs_pausing_after_reads`, which the two tests call in place of `build_runs`: it builds a store that sleeps after each read, so the other thread's call comes between a call's read and its write, and a store with no lock fails them. `InMemoryRunsTest` defines it with a `Hash` that sleeps after each lookup.
-
-Options weighed:
-
-- One fact for every final state, with the state as a field: every rule about an ending would test the field, where with a class per state each rule checks for its class.
-- The run's settings from the project file, `Proof::RunSettings`, in `Queued`: they give every setting as optional, so placement would test for an OS that can't be missing, and they hold each task's command, which placement never reads. The use case that queues a run takes the operating systems, labels, and resources from them.
-- An exit status alone, with a signal written as 128 plus its number: a command that exits with 137 and one killed by signal 9 would be one fact.
-- A second `CancelAsked` for a second `TERM`: it records nothing new, and records are bounded per run.
-- A store that took Ruby objects instead of facts: nothing would rebuild a run on reading, so a record changed behind Proof's back would load.
 
 ### Placing a run
 

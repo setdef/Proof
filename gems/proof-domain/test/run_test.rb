@@ -24,8 +24,8 @@ class RunTest < Minitest::Test
     end
   end
 
-  # Architecture, "A run as a consistency boundary": a run is "an append-only
-  # list of facts", so a run keeps its own copy, frozen.
+  # docs/contributors/design/runs.md, "A run as a consistency boundary": a run
+  # is "an append-only list of facts", so a run keeps its own copy, frozen.
   def test_a_run_keeps_a_frozen_copy_of_its_facts
     given = [queued]
     built = run_of(*given)

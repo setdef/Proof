@@ -50,8 +50,9 @@ class InMemoryRunsTest < Minitest::Test
     Proof::InMemory::Runs.new(records: runs.records)
   end
 
-  # Architecture, "A run as a consistency boundary": "A record changed behind
-  # Proof's back therefore fails to load, instead of reporting a pass."
+  # docs/contributors/design/runs.md, "A run as a consistency boundary": "A
+  # record changed behind Proof's back therefore fails to load, instead of
+  # reporting a pass."
   def test_a_record_changed_behind_its_back_fails_to_load
     runs = build_runs
     runs.add(run_of(*ran))
