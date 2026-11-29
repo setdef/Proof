@@ -6,11 +6,20 @@
 # a folder outside the repository. RuboCop and REUSE read every file under the
 # repository, so gems installed inside it would fail the gate.
 #
+# The gate checks a commit, HEAD or the revision given as the one argument, in
+# a detached worktree of it in a new temporary folder outside the repository.
+# A push sends commits, so the files on disk, changed or not, never decide the
+# result, and the working tree can change while the gate runs. The worktree and
+# its folder are removed when the gate ends, however it ends.
+#
 # The gate runs at a low priority and starts half as many test processes as the
 # computer has processors, so the person at the computer can keep working. CI
 # runs `bundle exec rake` itself and uses every core.
 
 require "etc"
+require "fileutils"
+require "open3"
+require "tmpdir"
 
 root = File.realpath(File.expand_path("..", __dir__))
 
@@ -34,10 +43,66 @@ abort(<<~MESSAGE) if bundle == root || bundle.start_with?("#{root}#{File::SEPARA
   Set it to a folder outside the repository, for example BUNDLE_PATH=$HOME/.cache/proof-bundle, and run bin/ci again.
 MESSAGE
 
+revision = ARGV.fetch(0, "HEAD")
+found, found_status = Open3.capture2e(
+  "git",
+  "-C",
+  root,
+  "rev-parse",
+  "--verify",
+  "--quiet",
+  "--end-of-options",
+  "#{revision}^{commit}"
+)
+abort("bin/ci: #{revision} is not a commit in this repository.") unless found_status.success?
+
+commit = found.strip
+$stdout.sync = true
+puts "bin/ci: checking commit #{commit}"
+
 workers = ENV.fetch("PARALLEL_TEST_PROCESSORS") { [Etc.nprocessors / 2, 1].max.to_s }
-env = [["MISE_TRUSTED_CONFIG_PATHS", root], ["PARALLEL_TEST_PROCESSORS", workers]].to_h
+folder = File.realpath(Dir.mktmpdir("proof-ci"))
+checkout = File.join(folder, "checkout")
+env = [["MISE_TRUSTED_CONFIG_PATHS", checkout], ["PARALLEL_TEST_PROCESSORS", workers]].to_h
+gate = nil
+status = nil
 begin
-  exec(env, "nice", "-n", "10", "mise", "exec", "--", "bundle", "exec", "rake", chdir: root)
+  abort("bin/ci: git could not make a worktree of #{commit}.") unless system(
+    "git",
+    "-C",
+    root,
+    "worktree",
+    "add",
+    "--quiet",
+    "--detach",
+    checkout,
+    commit
+  )
+
+  # Its own process group, so stopping bin/ci can stop everything the gate started.
+  gate = Process.spawn(
+    env,
+    "nice",
+    "-n",
+    "10",
+    "mise",
+    "exec",
+    "--",
+    "bundle",
+    "exec",
+    "rake",
+    chdir: checkout,
+    pgroup: true
+  )
+  status = Process.wait2(gate).last
 rescue Errno::ENOENT
   abort("bin/ci: nice or mise is not installed. Install it from https://mise.jdx.dev, then run bin/ci again.")
+ensure
+  if gate && !status
+    Process.kill("TERM", -gate)
+    Process.wait(gate)
+  end
+  system("git", "-C", root, "worktree", "remove", "--force", checkout, err: File::NULL)
+  FileUtils.remove_entry(folder)
 end
+exit(status.exitstatus || (status.termsig + 128))
