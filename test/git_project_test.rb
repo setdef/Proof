@@ -71,7 +71,8 @@ class GitProjectTest < Minitest::Test
     assert_equal(linked, printed_in_hook(hook, ROOT, File.join(linked, "lib")))
   end
 
-  # Architecture, "Git": Proof needs the git program, and says so when the computer has none.
+  # docs/contributors/design/git.md, "Git as a subprocess": Proof needs the git program, and says so when the computer
+  # has none.
   def test_a_computer_with_no_git_is_reported_not_taken_for_a_missing_repository
     assert_raises(Proof::GitNotFoundError) { Proof::GitProject.find(make_repository, program: "proof-test-no-git") }
   end

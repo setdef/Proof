@@ -9,16 +9,16 @@ class GitTest < Minitest::Test
   RUN = "folder, program, *arguments = ARGV; print(Proof::Git.new(folder:, program:).run(*arguments))"
   private_constant(:RUN)
 
-  # Architecture, "Git": "Proof runs the `git` program as a subprocess".
+  # docs/contributors/design/git.md, "Git as a subprocess": "Proof runs the `git` program as a subprocess".
   def test_it_runs_git_in_the_folder_it_is_given
     folder = make_repository
 
     assert_equal("#{folder}\n", Proof::Git.new(folder:).run("rev-parse", "--show-toplevel"))
   end
 
-  # Architecture, "Git": "with every inherited `GIT_*` variable removed so that a
-  # hook or a parent Git process can't redirect it". A program that prints its
-  # environment shows what git would inherit from a hook.
+  # docs/contributors/design/git.md, "Git as a subprocess": "with every inherited `GIT_*` variable removed so that a
+  # hook or a parent Git process can't redirect it". A program that prints its environment shows what git would inherit
+  # from a hook.
   def test_no_git_variable_reaches_the_program
     program = File.join(temporary_folder, "environment-printer")
     File.write(program, "#!/bin/sh\nenv\n")
@@ -49,7 +49,8 @@ class GitTest < Minitest::Test
     assert_equal("here\n", git.run("rev-parse", "--git-path", "index", env: { GIT_INDEX_FILE: "here" }))
   end
 
-  # Architecture, "Git" says a subprocess, and the brief says an argument array: no shell reads the arguments.
+  # docs/contributors/design/git.md, "Git as a subprocess": a subprocess, with an array of arguments, so no shell reads
+  # the arguments.
   def test_arguments_reach_git_with_no_shell_reading_them
     folder = make_repository
     argument = "$(touch shell-ran) ; touch shell-ran"
