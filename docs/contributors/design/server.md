@@ -49,7 +49,7 @@ Options weighed:
 
 ## Falcon's version and its gems
 
-`proof.gemspec` lists `falcon` at `~> 0.57.0`, and `Gemfile.lock` locks 0.57.0. Falcon is below 1.0, and its API changes between minor releases: 0.57.0 marks `Falcon::Server.middleware` deprecated in favor of `rack_middleware`. The pin takes patch releases of 0.57 only, and a new minor release is checked before Proof takes it.
+`proof.gemspec` lists `falcon` at `~> 0.57.0`, and `Gemfile.lock` locks 0.57.0. Falcon is below 1.0, and its API changes between minor releases: 0.57.0 marks `Falcon::Server.middleware` deprecated in favor of `rack_middleware`. The pin allows patch releases of 0.57 only, and a new minor release is checked before Proof takes it.
 
 Falcon's gemspec also brings async-container, async-service, bake, localhost, samovar, and string-format, which the server doesn't load. Every gem it brings is Ruby, except two with C extensions: `io-event` 1.22.3, the fiber scheduler's event loop, which ships only as source, and `openssl` 4.0.2, the version Ruby 4.1.0-preview1 bundles, which Falcon requires.
 
@@ -90,7 +90,7 @@ The server's key and certificate are data a person would lose by losing the fold
 
 `Proof::Server::Paths` finds the folders with `Etcetera::BaseStrategy::Xdg` from the [etcetera](https://rubygems.org/gems/etcetera) gem, which implements the specification's rules: it uses a variable that is an absolute path, and ignores one that is empty or relative. The maintainer chose the gem on the issue that asked for the variables, and [CONTRIBUTING.md](../../../CONTRIBUTING.md#writing-code) says to reuse a maintained gem before writing code of the same kind. The gem's `choose_base_strategy` and `choose_native_strategy` pick a strategy by system, and the native one gives `~/Library/Preferences` on macOS, so `Paths` names the XDG strategy, which gives the same folders on Linux and on macOS.
 
-The gem is below 1.0, so the pin takes patch releases of 0.12 only, and a new minor release is checked before Proof takes it. The gem depends on `fiddle`, which it loads only for its Windows strategy, so the server, which doesn't run on Windows, never loads it. Requiring `proof` loads none of this: naming `Paths` loads etcetera.
+The gem is below 1.0, so the pin allows patch releases of 0.12 only, and a new minor release is checked before Proof takes it. The gem depends on `fiddle`, which it loads only for its Windows strategy, so the server, which doesn't run on Windows, never loads it. Requiring `proof` loads none of this: naming `Paths` loads etcetera.
 
 Options weighed:
 
