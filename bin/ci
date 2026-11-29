@@ -67,7 +67,9 @@ puts "bin/ci: checking commit #{commit}"
 workers = ENV.fetch("PARALLEL_TEST_PROCESSORS") { [Etc.nprocessors / 2, 1].max.to_s }
 folder = File.realpath(Dir.mktmpdir("proof-ci"))
 checkout = File.join(folder, "checkout")
-env = [["MISE_TRUSTED_CONFIG_PATHS", checkout], ["PARALLEL_TEST_PROCESSORS", workers]].to_h
+# Bundler reads a relative BUNDLE_PATH from the folder of the Gemfile, which is the checkout, so the gate gets the
+# absolute path checked above.
+env = [["MISE_TRUSTED_CONFIG_PATHS", checkout], ["BUNDLE_PATH", bundle], ["PARALLEL_TEST_PROCESSORS", workers]].to_h
 gate = nil
 status = nil
 begin

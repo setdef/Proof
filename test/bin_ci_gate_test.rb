@@ -55,6 +55,14 @@ class BinCiGateTest < Minitest::Test
     assert_equal([Etc.nprocessors / 2, 1].max.to_s, printed(output, "workers"))
   end
 
+  # Bundler reads a relative BUNDLE_PATH from the folder of the Gemfile, which for the gate is the checkout.
+  def test_the_gate_gets_the_bundle_path_that_bin_ci_checked
+    project = make_project
+    output, = run_ci(project, BUNDLE_PATH: "../bundle-beside-the-project")
+
+    assert_equal(File.join(File.dirname(project), "bundle-beside-the-project"), printed(output, "bundle"))
+  end
+
   def test_a_number_of_test_processes_that_is_set_is_kept
     output, = run_ci(make_project, PARALLEL_TEST_PROCESSORS: 3)
 

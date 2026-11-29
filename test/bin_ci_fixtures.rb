@@ -19,6 +19,7 @@ module BinCiFixtures
     echo "marker=$(cat marker.txt)"
     echo "untracked=$(cat untracked.txt 2>/dev/null)"
     echo "workers=$PARALLEL_TEST_PROCESSORS"
+    echo "bundle=$BUNDLE_PATH"
     echo "nice=$(ps -o ni= -p $$ | tr -d " ")"
     if [ -n "$BIN_CI_TEST_STARTED" ]; then
       touch "$BIN_CI_TEST_STARTED"
