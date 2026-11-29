@@ -5,7 +5,7 @@ require_relative("xdg_environment")
 
 # Issue 131: the server keeps its state in `$XDG_DATA_HOME/proof/server` and reads the pool file from
 # `$XDG_CONFIG_HOME/proof/pool.kdl`, and under `~/.local/share` and `~/.config` when a variable isn't set, as
-# architecture.md says.
+# docs/contributors/design/server.md, "Where the server keeps its state", says.
 class ServerPathsTest < Minitest::Test
   include XdgEnvironment
 

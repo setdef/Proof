@@ -6,7 +6,7 @@ The readers of the pool file and the project file, in `lib/proof`: `Proof::PoolF
 
 A reader turns the text of one file into the domain's value, `Proof::PoolFile` or `Proof::ProjectFile`, and builds every value inside it with the domain's classes, so a size, a label, or a path has one rule, whichever file it is in. It raises `Proof::PoolFileError` or `Proof::ProjectFileError` for every mistake, with the file, the line, and the reason. The reader lives in `lib/proof`, outside the domain gem, which has no dependencies and never loads `kdl`.
 
-A reader reads text and nothing else. The server reads the pool file from its disk, and checking the whole file before any of it is used, and keeping the last good version, is the server's ([The pool file on the server](architecture.md#the-pool-file-on-the-server)). `Proof::ProjectFileReader.read_from` reads the project file of a commit through the project's port, whose `file_at` is general: a path that is a symbolic link raises `Proof::SymbolicLinkError`, which the reader turns into a `Proof::ProjectFileError` that says Proof reads only a regular file there.
+A reader reads text and nothing else. The server reads the pool file from its disk, and checking the whole file before any of it is used, and keeping the last good version, is the server's ([The server](server.md#the-pool-file-it-watches)). `Proof::ProjectFileReader.read_from` reads the project file of a commit through the project's port, whose `file_at` is general: a path that is a symbolic link raises `Proof::SymbolicLinkError`, which the reader turns into a `Proof::ProjectFileError` that says Proof reads only a regular file there.
 
 ## One description of each file's nodes
 

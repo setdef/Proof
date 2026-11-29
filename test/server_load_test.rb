@@ -3,9 +3,9 @@
 require_relative("loaded_gems")
 require_relative("test_helper")
 
-# Architecture, "The HTTP server": Falcon and the gems it loads wait until the server serves HTTPS, so the command, which
-# never does, starts on Ruby's standard library alone. Architecture, "Where the server keeps its state": `etcetera`,
-# which finds the server's folders, waits until the server names them.
+# docs/contributors/design/server.md: Falcon and the gems it loads wait until the server serves HTTPS, so the command,
+# which never does, starts on Ruby's standard library alone. docs/contributors/design/server.md, "Where the server keeps
+# its state": `etcetera`, which finds the server's folders, waits until the server names them.
 class ServerLoadTest < Minitest::Test
   include LoadedGems
 

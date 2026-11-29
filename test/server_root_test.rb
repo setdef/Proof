@@ -10,8 +10,9 @@ require "tmpdir"
 
 # Issue 64: the server makes its key and certificate on its first start and keeps them, serves HTTPS on the pool file's
 # port, reads the pool file again when it changes, and answers the server's version. It keeps its state in
-# ~/.local/share/proof/server and reads the pool file from ~/.config/proof/pool.kdl, as architecture.md says. Issue 131:
-# `XDG_DATA_HOME` and `XDG_CONFIG_HOME` move them.
+# ~/.local/share/proof/server and reads the pool file from ~/.config/proof/pool.kdl, as
+# docs/contributors/design/server.md, "Where the server keeps its state", says. Issue 131: `XDG_DATA_HOME` and
+# `XDG_CONFIG_HOME` move them.
 class ServerRootTest < Minitest::Test
   include ServerHttpsClient
   include XdgEnvironment
