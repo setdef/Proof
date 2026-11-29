@@ -39,6 +39,16 @@ class BinCiGateTest < Minitest::Test
     assert_includes(output, "mise is not installed.")
   end
 
+  def test_a_computer_without_git_is_told_to_install_it
+    folder = temporary_folder
+    %w[nice true].each { |name| File.symlink(IO.popen(["which", name], &:read).chomp, File.join(folder, name)) }
+    File.symlink(File.join(folder, "true"), File.join(folder, "mise"))
+    output, status = run_ci(make_project, path: folder)
+
+    refute_predicate(status, :success?)
+    assert_includes(output, "git is not installed.")
+  end
+
   def test_the_gate_starts_half_as_many_test_processes_as_there_are_processors
     output, = run_ci(make_project)
 

@@ -44,16 +44,20 @@ abort(<<~MESSAGE) if bundle == root || bundle.start_with?("#{root}#{File::SEPARA
 MESSAGE
 
 revision = ARGV.fetch(0, "HEAD")
-found, found_status = Open3.capture2e(
-  "git",
-  "-C",
-  root,
-  "rev-parse",
-  "--verify",
-  "--quiet",
-  "--end-of-options",
-  "#{revision}^{commit}"
-)
+begin
+  found, found_status = Open3.capture2e(
+    "git",
+    "-C",
+    root,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    "--end-of-options",
+    "#{revision}^{commit}"
+  )
+rescue Errno::ENOENT
+  abort("bin/ci: git is not installed. Install it from https://git-scm.com, then run bin/ci again.")
+end
 abort("bin/ci: #{revision} is not a commit in this repository.") unless found_status.success?
 
 commit = found.strip
