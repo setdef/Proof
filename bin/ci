@@ -61,7 +61,6 @@ end
 abort("bin/ci: #{revision} is not a commit in this repository.") unless found_status.success?
 
 commit = found.strip
-$stdout.sync = true
 puts "bin/ci: checking commit #{commit}"
 
 workers = ENV.fetch("PARALLEL_TEST_PROCESSORS") { [Etc.nprocessors / 2, 1].max.to_s }
