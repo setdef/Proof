@@ -68,6 +68,8 @@ A class made by `Data.define`, and a class that reads its attributes through `at
 
 A `# steep:ignore` comment hides every diagnostic on the lines it wraps, so Proof uses it only where Steep can't follow the code and no annotation, signature, or rewrite helps. A table such as a rule table takes a `# @type var` annotation on a local variable, which gives Steep the type of its literal before `.freeze` loses it. A `#:` assertion gives Steep a type that the method's signature, a check earlier in the method, or the structure of the call already establishes, and never a type that the code after it exists to refuse. Which of the domain's constructors take any value, and which declare their types, is in [Domain values](domain-values.md#a-value-that-breaks-a-rule-cant-exist).
 
+`rake steep:check` gives Steep as many type-checking workers as `bin/ci` gives the tests: the number in `PARALLEL_TEST_PROCESSORS`, as `--jobs`. Steep otherwise forks one worker for each physical core, beside the tests and every other check, and the gate would use more of the computer than the half that `bin/ci` gives the tests. Where the variable isn't set, as in CI, Steep uses its default: one worker for each physical core, or at most 2 when the `CI` variable is set, as GitHub sets it on its runners.
+
 Options weighed:
 
 - `unreferenced!` on each target, so none loads another's signatures: the domain gem's and usage gem's signatures are also in `lib`'s list, and Steep gives a signature file to the first target that lists it, so `lib` would stop seeing them.

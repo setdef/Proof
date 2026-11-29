@@ -5,7 +5,9 @@ require_relative("lint")
 namespace :steep do
   desc "Type-check lib, the gems, and the tasks with Steep"
   task :check do
-    sh("bundle exec steep check")
+    # Steep forks a worker for each core, beside every other check, so it gets the share that bin/ci gives the tests.
+    jobs = ENV.fetch("PARALLEL_TEST_PROCESSORS", "")
+    sh("bundle", "exec", "steep", "check", *(jobs.empty? ? [] : ["--jobs=#{jobs}"]))
   end
 
   desc "Forbid 'untyped' in RBS files except approved exceptions"
