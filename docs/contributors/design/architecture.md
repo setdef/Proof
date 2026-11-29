@@ -1,6 +1,6 @@
 # Architecture
 
-How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md), [Runs](runs.md), and [Placement](placement.md).
+How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md), [Runs](runs.md), [Placement](placement.md), and [The store of runs on SQLite](sqlite-runs.md).
 
 Each section states how Proof is built, then lists the options weighed and why each lost. A measurement is stated with its numbers. The words are [the glossary's](../../glossary.md).
 
@@ -439,73 +439,6 @@ Options weighed:
 - `~/.proof`: a folder in the home beside the specification's folders, the habit the specification exists to replace.
 - Writing the lookup in Proof: it is the specification's rules for two variables, and a few lines hold them. Those lines would be code written in place of a maintained library, which CONTRIBUTING.md allows only for a written reason, and the rules that an empty or a relative variable counts as unset are easy to leave out, so Proof would carry tests for rules that etcetera already tests. The cost of etcetera is one more gem, and `fiddle` beside it in `Gemfile.lock`, which Ruby 4.0 and later ship as a bundled gem and Fledge's runtimes include.
 - The gem's native strategy, with `~/Library/Preferences` on macOS: a second layout, where the pool file's page already gives `~/.config` on every system.
-
-### Storage
-
-Storage is ROM, with `rom` and `rom-sql` over Sequel and the `sqlite3` gem. Sequel's `fiber_concurrency` extension and a busy handler that sleeps make a write waiting on a lock let other fibers run. The store refuses a second placement row for a run with a unique index, which ROM raises as `ROM::SQL::UniqueConstraintError`.
-
-Measured with 4 processes of 20 fibers each choosing runners under contention, 5 runs each:
-
-| Driver | Result |
-| --- | --- |
-| ROM over `sqlite3`, with `fiber_concurrency` | Every run placed once and no host's resources offered twice, in every run, with a fiber yielding inside each transaction and without |
-| ROM over `sqlite3`, without `fiber_concurrency` | Runs placed twice, in every run |
-| Sequel over `sqlite3`, used directly | Every run placed once, no host's resources twice |
-| Sequel over `extralite` | Every run placed once, no host's resources twice, no errors |
-| `sqlite3` used directly | Runs assigned twice, hosts oversubscribed |
-| `extralite` used directly | Lock errors raised |
-
-The risk is `rom-sql`'s release cadence: its last release was in January 2025, though its repository has had commits since. The adapter sits behind the domain's ports, so replacing ROM touches one folder.
-
-Options weighed:
-
-- Sequel used directly: it met every requirement measured, as ROM did. ROM was chosen by preference.
-- `extralite` as the driver: it fails at once on a lock unless given a progress handler, and the progress handler then holds the GVL for every query.
-
-#### The store of runs on SQLite
-
-`Proof::Sqlite::Runs`, in `lib/proof/sqlite/`, is the store of runs in one SQLite file. Its path is the caller's, and a file that isn't there is made. `Proof::Sqlite::Facts` is the ROM relation over the table, `Proof::Sqlite::FactRows` turns a fact into a row and back, with `Proof::Sqlite::RowReader` reading it, `Proof::Sqlite::RunRows` does the same for a run's rows, `Proof::Sqlite::Writer` inserts them, `Proof::Sqlite::Refusals` holds the checks of a fact against a run and the error for a write that lost a race, and `Proof::Sqlite::Database` opens the file, runs the migration, and builds the ROM container. They load ROM, Sequel, and SQLite, so `Proof::Sqlite` loads each with `autoload`, the first time something names it, and `require "proof"` loads none of the gems. `test/proof_load_test.rb` runs that in a new Ruby process, and fails when requiring Proof loads any of the gems or the gems they load, or when building a store loads none.
-
-- **The schema.** One table, `facts`, made by a ROM migration in `lib/proof/sqlite/migrations/`, which ROM runs when a store opens a file that hasn't had it. Each row is one fact of one run:
-
-  | Column | Holds |
-  | --- | --- |
-  | `id` | An integer key that SQLite numbers, and nothing reads |
-  | `run_id`, `version` | The run's ID as text, and the fact's place in the run's list, from 1 |
-  | `kind` | The fact's class without `Proof::Run::`, such as `Placed` |
-  | `at_seconds`, `at_nanoseconds` | The fact's time: whole seconds since 1970, and the nanoseconds past them |
-  | `position` | A `Queued` fact's queue position |
-  | `os`, `labels` | A `Queued` fact's operating systems and labels, each as JSON text: a list of names in sorted order |
-  | `cpus`, `megabytes` | A `Queued` fact's resources |
-  | `host`, `runner` | A `Placed` fact's host and runner |
-  | `exit_status`, `signal` | A `CommandEnded` fact's status or signal, and the other empty |
-  | `bytes` | An `OutputCompleted` fact's byte count |
-  | `reason` | An `ArtifactsNotKept` fact's reason, as the text of its name |
-
-  Every column of this table after `at_nanoseconds` is empty in a row whose fact has no such member. Three unique indexes make SQLite refuse a row. One on `(run_id, version)` refuses a second fact at one version of a run, and so a second run with one ID. One on `run_id` where `kind` is `Placed` refuses a second placement of a run, at any version. One on `position` where `kind` is `Queued` refuses a second run at one queue position.
-- **How a fact is stored.** The time is two integers, so it comes back equal, in UTC, to the nanosecond, whatever the zone or the year: a `Time` has no exact form in a column that ROM reads back, and SQLite has no time type. The operating systems, the labels, and the resources are `Proof::OS`, `Proof::LabelSet`, and `Proof::Resources` in the domain, and a row rebuilds the same values from its text and integers. Every other member is a column of its own name. `FactRows::KINDS` finds every class of fact in `Proof::Run` by reflection, and a test fails when the domain gets a fact that has no sample in the tests, so a new fact can't go unstored without a failing test.
-- **A read rebuilds the run.** `find`, `queued`, `holding_resources`, and `append` read every fact they need in order and build `Proof::Run` from them, as `Proof::InMemory::Runs` does. A row that is not a fact raises `Proof::InvalidFactError`, and a list that breaks a rule raises `Proof::InvalidRunError`. `queued`, `holding_resources`, and `next_position` read every run, so their cost grows with the number of facts stored.
-- **A write adds a fact at the version read.** `append` reads the run outside any transaction, and refuses what the contract names: `Proof::UnknownRunError`, a second placement, a version the run doesn't have, a fact that breaks a rule. Then it inserts the row for version `read + 1`, in one transaction. SQLite refuses the row when another writer inserted a row at that version first, and ROM raises `ROM::SQL::UniqueConstraintError`. The store reads the run again and says what the winner stored: `Proof::RunAlreadyPlacedError` when the fact is a placement and the run is now placed, and `Proof::RunChangedError` otherwise. `add` inserts the run's rows in one transaction, and says which index refused it in the same way: `Proof::RunExistsError` when the run's ID is stored, and `Proof::QueuePositionTakenError` when it isn't. Reading the error's text would name the index, but the text is SQLite's, so the store reads the rows.
-- **Which guard catches what.** Each write is one insert, so the promise that two writers can't both add a fact at one version rests on the unique indexes, and the errors the contract names and a version the run hasn't reached rest on the checks before the insert. Each guard was removed in turn, and the tests it fails were read:
-  - Without the `(run_id, version)` index, three tests fail: the contract's refusal of a run whose ID is stored, the test of a fact added between a read and a write, and the schema test. The contract's two-thread placement test still passes, because the placement index refuses the second placement.
-  - Without the placement index, only the schema test of two placements at different versions fails, because the version index refuses a second placement at the same version, which is all the two-thread test makes.
-  - Without both indexes, six tests fail, the two-thread placement test among them. A test of a fact added between a read and a write checks each index through the error the store raises, with a second connection that writes after the store's read.
-  - Without the `position` index, three tests fail, the two-thread test of runs at one queue position among them.
-  - Without the version check, the contract tests of a version the run has not reached and of one it no longer has fail. Without the check for a placed run, the two contract tests of a second placement fail.
-  - The pausing hook makes both threads read before either writes, so SQLite's indexes are what refuse the second.
-- **Fibers and locks.** `Proof::Sqlite::Database` loads Sequel's `fiber_concurrency` extension when it opens a file, which makes a fiber, not a thread, the holder of a connection. It is a switch for the whole process, and opening a store turns it on. Without it, two fibers of one thread share a connection and a transaction, and a fiber sees another's write before it commits; a test shows that without a fiber scheduler. A connection waits for the file's lock with the `sqlite3` gem's `busy_handler_timeout=`, set to 5,000 milliseconds, which sleeps 1 millisecond in Ruby between tries and gives up after the time is up, so a thread or fiber that waits for the lock lets the others run, where the gem's `busy_timeout=` sleeps in C and holds every other thread. A write that waits longer than that raises `ROM::SQL::DatabaseError`, which the port doesn't name, so the server meets it as an error of its own. A test holds the write lock in one thread and counts the ticks of another while a third writes. The file is in write-ahead mode, which a connection sets when it opens, so a read doesn't wait for a write, and a file on a network share can't have it. Sequel's pool opens at most 4 connections, so a fifth thread or fiber waits for one.
-- **Opening a new file from several processes.** `Proof::Sqlite::Database` runs the migrations inside a transaction that takes the file's write lock first. Without the lock, processes that opened a new file at the same moment each found it unmigrated: over 6 processes, some failed with `table facts already exists`, some with `index facts_one_fact_per_version already exists`, and one left two rows in Sequel's migrator table, which every later open then refused with `More than 1 row in migrator table`. With the lock the second process waits, then finds nothing to run. SQLite also refuses a connection that asks for write-ahead mode while another connection is changing the mode, without calling the busy handler, so a connection asks again every 5 milliseconds, up to 200 times. `test/sqlite_runs_processes_test.rb` opens one new file from 6 new processes at once, 3 times over, and fails when any of them fails. Threads can't show it, because Ruby's lock keeps them from overlapping in the setup.
-- **Measured under a scheduler.** The gate's bundle has no fiber scheduler. In a bundle of its own, with Async 2.46.0 and the same gems, two fibers placing one run and two fibers adding runs at one queue position, 20 trials each, and 20 fibers for 10 trials, stored one placement and one run in every trial, with Sequel's `fiber_concurrency` and without it. The store is correct without it because a write is one insert and the indexes refuse the second; the extension is what keeps a fiber from reading another's uncommitted rows, which the server's unit of work will need when it wraps a read and a write in one transaction.
-- **sqlite3 on each platform.** `sqlite3` 2.10.2 ships a precompiled gem for `arm64-darwin`, `aarch64-linux`, and `x86_64-linux`, in gnu and musl forms for the two Linux ones. Each requires Ruby below 4.1.dev and holds a build for Ruby 3.2 to 4.0, so none loads on Ruby 4.1.0-preview1, and Bundler installs the source gem, which compiles SQLite 3.54.1 from the tarball inside the gem with `mini_portile2` and needs a C compiler. `Gemfile.lock` keeps `aarch64-linux`, `arm64-darwin`, and `x86_64-linux` in its `PLATFORMS`, and locks the source gem.
-- **How the store is divided.** `Runs` holds the methods of the port and nothing else. `FactRows` is the codec between a fact and a row, and the name both directions go by. RubyCritic rates a file A only while the complexity of its methods adds up to 50 or less, and the codec with both directions is above that, so the reading, with its own table of how each member that has no column of its own name is read, is in `RowReader`, and `FactRows.fact` hands a row to it. `RunRows` turns a run into rows and back. `Writer` inserts rows in one transaction and, when a unique index refuses them, reads what is stored, and `Refusals` chooses each error the store raises for a write: before an insert, and after an insert of a new run or of a fact that lost a race. `create_table` with its columns and indexes passes with the columns of one type in a loop, so the schema is one migration. The cops on the length and the complexity of a method and a class make the tests go to four files and two support modules, because one class of tests that long fails `Metrics/ClassLength`. A comment in `FactRows` says why one line there is ignored by Steep.
-
-Options weighed:
-
-- A JSON column for every fact's members: the queue position needs a column for its unique index, so a fact would have two ways of being stored, and a query couldn't use the other members as columns.
-- Reading the run inside the write's transaction, with `BEGIN IMMEDIATE`: it is correct too, and it needs no mapping of a lost race to an error, because no writer can get in between the read and the insert. It makes every append take the file's write lock before it reads, where now only the insert takes it, and it leaves the indexes with no race to refuse, so the tests of a writer that got in between couldn't show that they hold.
-- A table of runs next to the facts: the run's ID and queue position are already on its first fact, and a second table would have to agree with it.
-- The choice of error for a lost race inside `Writer`, for a new run, beside `Refusals` for a fact: the errors of a write would be in two places.
-- Time as ISO 8601 text: it reads in a SQLite shell, and it needs `Time.iso8601` and a format that keeps nine digits of the second, where two integers need neither.
 
 ### Use cases, validation, and composition
 

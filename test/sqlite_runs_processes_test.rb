@@ -27,8 +27,8 @@ class SqliteRunsProcessesTest < Minitest::Test
   RUBY
   private_constant(:LIB, :PROCESSES, :ROUNDS, :CHILD)
 
-  # Architecture, "Storage": "A migration runs under the file's write lock": every process that opens a new file at
-  # once opens it, and none finds it half made.
+  # docs/contributors/design/sqlite-runs.md, "Opening a new file from several processes": the migrations run under the
+  # file's write lock, so every process that opens a new file at once opens it, and none finds it half made.
   def test_processes_opening_one_new_file_at_once_all_open_it
     outcomes = Array.new(ROUNDS) { open_together }
       .flatten

@@ -22,7 +22,8 @@ class SqliteDatabaseTest < Minitest::Test
     end
   end
 
-  # Architecture, "Storage": two processes that open a new file together can't both change its mode at once.
+  # docs/contributors/design/sqlite-runs.md, "Opening a new file from several processes": two processes that open a new
+  # file together can't both change its mode at once.
   def test_the_mode_is_asked_for_again_while_another_connection_changes_it
     connection = Connection.new(3)
     Proof::Sqlite::Database.write_ahead(connection)

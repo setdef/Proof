@@ -24,7 +24,8 @@ class SqliteRunsRacesTest < Minitest::Test
     assert_equal(["pc-wsl"], FIXTURES.facts(runs).filter_map { |fact| fact.runner if fact.is_a?(Proof::Run::Placed) })
   end
 
-  # Architecture, "Storage": each write is one transaction, so a write that fails after its insert leaves nothing.
+  # docs/contributors/design/sqlite-runs.md, "A write adds a fact at the version read": each write is one transaction,
+  # so a write that fails after its insert leaves nothing.
   def test_a_write_that_fails_part_way_leaves_nothing
     runs = build_runs
     runs.use_logger(FailingRead.new(1))
@@ -41,8 +42,9 @@ class SqliteRunsRacesTest < Minitest::Test
     assert_equal(1, row_count(runs))
   end
 
-  # Architecture, "Storage": "Without `fiber_concurrency`, runs were placed twice." A fiber holds a connection of its
-  # own, so a write that one fiber has begun and not committed is invisible to another fiber of the same thread.
+  # docs/contributors/design/sqlite-runs.md, "Fibers and locks": without `fiber_concurrency`, runs were placed twice. A
+  # fiber holds a connection of its own, so a write that one fiber has begun and not committed is invisible to another
+  # fiber of the same thread.
   def test_a_fiber_does_not_see_the_uncommitted_write_of_another_fiber
     runs = build_runs
     writing = Fiber.new { runs.add(FIXTURES.run) }
@@ -55,12 +57,12 @@ class SqliteRunsRacesTest < Minitest::Test
     assert_equal(FIXTURES.run.facts, FIXTURES.facts(runs))
   end
 
-  # Architecture, "Storage": "a busy handler that sleeps make a write waiting on a lock let other fibers run." A
-  # thread that waits for the file's write lock sleeps in Ruby, so another thread keeps running. The lock is held until
-  # the other thread has ticked three times, so the test doesn't depend on how fast the computer runs it: a write
-  # that blocks the other thread leaves it with no tick, and the holder gives up after five seconds. Such a write
-  # ends with a busy error when its own wait ends, so the test counts the ticks that the write let happen and fails on
-  # them, not on the error.
+  # docs/contributors/design/sqlite-runs.md, "Fibers and locks": a busy handler that sleeps in Ruby makes a write
+  # waiting on a lock let other fibers run. A thread that waits for the file's write lock sleeps in Ruby, so another
+  # thread keeps running. The lock is held until the other thread has ticked three times, so the test doesn't depend on
+  # how fast the computer runs it: a write that blocks the other thread leaves it with no tick, and the holder gives up
+  # after five seconds. Such a write ends with a busy error when its own wait ends, so the test counts the ticks that
+  # the write let happen and fails on them, not on the error.
   def test_a_write_that_waits_for_the_lock_lets_other_threads_run
     runs = build_runs
     release = Thread::Queue.new

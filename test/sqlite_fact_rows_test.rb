@@ -34,7 +34,8 @@ class SqliteFactRowsTest < Minitest::Test
   ID = Proof::RunId.parse("20261125-0336-m3d8q")
   private_constant(:AT, :FACTS, :ID)
 
-  # Architecture, "Storage": a fact is stored as columns or as JSON text, whichever reads back exactly.
+  # docs/contributors/design/sqlite-runs.md, "One row for each fact": a fact is stored as columns or as JSON text,
+  # whichever reads back exactly.
   def test_every_fact_comes_back_equal
     FACTS.each do |fact|
       assert_equal(fact, Proof::Sqlite::FactRows.fact(row_of(fact)), fact.inspect)

@@ -56,8 +56,8 @@ class ProofLoadTest < Minitest::Test
     assert_empty(kdl_gems_in(loaded_by(REQUIRE_PROOF)))
   end
 
-  # Architecture, "Storage": ROM, Sequel, and SQLite load when a store of runs is built, so a command that opens no
-  # store starts on Ruby's standard library alone.
+  # docs/contributors/design/sqlite-runs.md, "Why ROM over SQLite": ROM, Sequel, and SQLite load when a store of runs is
+  # built, so a command that opens no store starts on Ruby's standard library alone.
   def test_requiring_proof_loads_no_storage_gem
     assert_empty(storage_gems_in(loaded_by(REQUIRE_PROOF)))
   end

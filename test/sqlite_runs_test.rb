@@ -41,7 +41,8 @@ class SqliteRunsTest < Minitest::Test
     assert_nil(build_runs.find(FIXTURES.id))
   end
 
-  # Architecture, "Storage": the facts come back from the file as they went in, whichever fact they are.
+  # docs/contributors/design/sqlite-runs.md, "One row for each fact": the facts come back from the file as they went in,
+  # whichever fact they are.
   def test_a_run_through_every_fact_comes_back_with_every_fact
     runs = build_runs
     SqliteEveryRun::RUNS.each { |run| runs.add(run) }
@@ -55,7 +56,8 @@ class SqliteRunsTest < Minitest::Test
     assert_equal(Proof::Sqlite::FactRows::KINDS.values.to_set, kinds)
   end
 
-  # Architecture, "Storage": "A fact's `Time` must come back equal, in UTC, to the microsecond or better."
+  # docs/contributors/design/sqlite-runs.md, "One row for each fact": a fact's time comes back equal, in UTC, to the
+  # nanosecond.
   def test_a_time_comes_back_equal_and_in_utc_from_the_file
     at = Time.new(2026, 11, 25, 4, 36, 0.123456789r, "+01:00")
     runs = FIXTURES.storing(build_runs, FIXTURES.run(later: [Proof::Run::CancelAsked.new(at:)]))

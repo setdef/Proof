@@ -1,6 +1,6 @@
 # Runs
 
-A run in Proof's domain, in `gems/proof-domain`: the run as a consistency boundary, the facts it is made of, the port for the store of runs, the contract every store passes, and the store in memory. The store on SQLite is in `lib/proof/sqlite`, and choosing a run's runner is in [Placement](placement.md). The states a run passes through, and what each ending needs, are in [the glossary](../../glossary.md#run-states) and [How Proof works](../../how-proof-works.md#how-a-run-ends).
+A run in Proof's domain, in `gems/proof-domain`: the run as a consistency boundary, the facts it is made of, the port for the store of runs, the contract every store passes, and the store in memory. The store on SQLite is in [The store of runs on SQLite](sqlite-runs.md), and choosing a run's runner is in [Placement](placement.md). The states a run passes through, and what each ending needs, are in [the glossary](../../glossary.md#run-states) and [How Proof works](../../how-proof-works.md#how-a-run-ends).
 
 ## A run as a consistency boundary
 
