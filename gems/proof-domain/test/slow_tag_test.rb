@@ -31,14 +31,15 @@ class SlowTagTest < Minitest::Test
     tags.server(code, fingerprint: pin(fingerprint), runner_key:)
   end
 
-  # Architecture, "Certificates": "A forged tag needs the code." A tag of a wrong code never matches.
+  # docs/contributors/design/trust.md, "Slow tags": "A forged tag needs the code." A tag of a wrong code never matches.
   def test_a_tag_of_another_code_differs
     refute_equal(sign_in(code), sign_in(code("Q8MR-2T4X")))
     refute_equal(tags.join(code, runner_key: "r"), tags.join(code("Q8MR-2T4X"), runner_key: "r"))
     refute_equal(server(code), server(code("Q8MR-2T4X")))
   end
 
-  # Architecture, "Certificates": "Codes are normalized before scrypt", so every way of typing a code gives one tag.
+  # docs/contributors/design/trust.md, "Slow tags": "Codes are normalized before scrypt", so every way of typing a code
+  # gives one tag.
   def test_every_way_of_typing_a_code_gives_one_tag
     assert_equal(sign_in(code("Q8MR-2T4W")), sign_in(code("q8mr2t4w")))
   end
@@ -50,15 +51,15 @@ class SlowTagTest < Minitest::Test
     assert_equal("a slow tag is computed from a Proof::OneTimeCode, not a String", error.message)
   end
 
-  # Architecture, "Certificates": "A fresh salt per code stops any table built ahead of time", so the nonce and the
-  # fingerprint each change a sign-in tag.
+  # docs/contributors/design/trust.md, "Slow tags": "A fresh salt per code stops any table built ahead of time", so the
+  # nonce and the fingerprint each change a sign-in tag.
   def test_the_nonce_and_the_fingerprint_change_a_sign_in_tag
     refute_equal(sign_in(code), sign_in(code, nonce: "m"))
     refute_equal(sign_in(code), sign_in(code, fingerprint: "g"))
   end
 
-  # Architecture, "Certificates": a runner pins the server's key "only if `S` matches over the key it saw", and a join
-  # tag is over the runner's key, so a relayed request with another key doesn't match.
+  # docs/contributors/design/trust.md, "Slow tags": a server tag and a join tag are over the runner's key, so a relayed
+  # request with another key doesn't match.
   def test_the_runners_key_and_the_fingerprint_change_the_tags_over_them
     refute_equal(tags.join(code, runner_key: "r"), tags.join(code, runner_key: "s"))
     refute_equal(server(code), server(code, runner_key: "s"))
@@ -108,8 +109,8 @@ class SlowTagTest < Minitest::Test
     refute_equal(computed, computed.bytes)
   end
 
-  # Architecture, "Certificates": tags are compared in constant time, with OpenSSL's comparison of two strings of one
-  # length.
+  # docs/contributors/design/trust.md, "One-time codes and slow tags in the domain": tags are compared in constant time,
+  # with OpenSSL's comparison of two strings of one length.
   def test_equality_compares_in_constant_time
     compared = []
     comparison = lambda do |one, other|

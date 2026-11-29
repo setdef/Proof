@@ -1,6 +1,6 @@
 # Architecture
 
-How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md), [Runs](runs.md), [Placement](placement.md), and [The store of runs on SQLite](sqlite-runs.md).
+How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md), [Runs](runs.md), [Placement](placement.md), [The store of runs on SQLite](sqlite-runs.md), and [Trust](trust.md).
 
 Each section states how Proof is built, then lists the options weighed and why each lost. A measurement is stated with its numbers. The words are [the glossary's](../../glossary.md).
 
@@ -269,7 +269,7 @@ Options weighed:
 
 - Falcon's TLS setup, from an `https://` URL: it loads only RSA keys.
 - HTTP/2 by ALPN, as Falcon offers by default: nothing that calls the server speaks it, and each follow is its own connection either way.
-- The `localhost` gem's certificates, which Falcon offers for development: [Certificates](#certificates) says why the server makes its own.
+- The `localhost` gem's certificates, which Falcon offers for development: [Trust](trust.md#the-servers-key-and-certificate) says why the server makes its own.
 - Async's `Async::HTTP::Server` with protocol-rack, without Falcon: the measurements in [The HTTP server](#the-http-server) were of Falcon, and Falcon adds only the middleware around the Rack application.
 
 #### Requests
@@ -282,104 +282,6 @@ Options weighed:
 
 - Roda, Sinatra, or Hanami's router: each runs its routes in blocks that change `self`, which Steep can't check without hand-written types for the whole DSL, for a table that is a `Hash` lookup. When a path takes a parameter, such as a run's ID, the first of them to weigh is Roda, which has no dependency but Rack and comes from Sequel's maintainer.
 - Protocol::HTTP's own middleware in place of Rack: `git http-backend`, which the server will serve, is a CGI program, and a Rack environment is the CGI environment it reads.
-
-### Certificates
-
-The server makes an EC P-256 key with Ruby's `openssl`. The command and every runner pin the SHA-256 of the server's public key, the form Git's `http.pinnedPubkey` takes, so the command, the runners, and Git use one fingerprint.
-
-A new command or runner first learns the fingerprint from a slow tag, keyed by the one-time code, over the server's key fingerprint. The tag uses scrypt, HKDF, ECDH, and AES-GCM from Ruby's `openssl`. The codes' format, the commands, and what a person types don't change. The reasoning is in [issue #17](https://github.com/setdef/Proof/issues/17).
-
-Sign-in:
-
-1. For each sign-in code, the server makes a fresh random nonce and keeps `T = scrypt(code, salt: "proof login", nonce, F)`, where `F` is the SHA-256 of its public key.
-2. `proof login` connects with TLS 1.3 only and takes `F'` from the leaf certificate's key.
-3. It fetches each `(nonce, T)` and checks for one that matches over `F'`.
-4. Only then does it pin `F'` and send the code, which counts toward its 5 attempts.
-
-A runner:
-
-1. The runner makes its code `c` and a key pair `R`. It never sends `c`.
-2. Its join request carries `R` and `J = scrypt(c, salt: "proof join", R)`.
-3. `proof runner approve c`, on a computer already signed in, finds the pending request that matches `J`. It computes `S = scrypt(c, salt: "proof server", F, R)` itself, so `c` never reaches the server.
-4. The server sends the runner its token encrypted to `R`, along with `S`. The runner pins `F'` only if `S` matches over the key it saw.
-5. The runner forgets `c` 15 minutes after making it.
-
-Rules:
-
-- Every salt field is length-prefixed.
-- The scrypt parameters (N=2^17, r=8, p=1, 32 bytes) are constants in Proof, never read from a server.
-- There is no fallback to trust on first use.
-- Nothing re-pins by itself after a key change.
-- Pending join requests are capped and expire after 15 minutes.
-- Codes are normalized before scrypt and compared in constant time.
-
-An adversarial review found these flaws in the first draft, and the rules and steps above fix them:
-
-- A relayed join request handed over a runner token.
-- One salt per server allowed a table built ahead of time.
-- A runner kept waiting could be searched for as long as an attacker liked.
-- Anonymous join requests forced the server to compute scrypt.
-
-A forged tag needs the code. Searching all 2^40 codes for one tag takes about 10,590 years on one M1 Max core, at a measured 0.304 s and 128 MiB per tag, and each code lasts 15 minutes. A fresh salt per code stops any table built ahead of time. A relayed join request gets the attacker nothing it can read, because the token is encrypted to the runner's key.
-
-Options weighed:
-
-- SPAKE2 (RFC 9382), bound to the TLS exporter (RFC 9266): it leaves no offline target at all. It lost because no maintained Ruby implementation exists. Proof would have to write its own elliptic-curve protocol on `OpenSSL::PKey::EC::Point`, whose constant-time behavior on every platform Proof ships to is unverified. Revisit this if a maintained implementation appears, or if measured GPU rates bring a code's search under hours.
-- TLS with a pre-shared key: Ruby's `SSLContext` has no PSK support, and RFC 8446 says a low-entropy key can be searched from an observed handshake.
-- An HMAC tag: 2^40 HMACs take about 38 days on one core.
-- A fingerprint a person compares, or a longer code: people skip the comparison, agents can't make it, and a long code can't be typed from a text console.
-- The `localhost` gem: puts an IP address in a DNS-name field, adds a separate certificate authority, and writes under `~/.local/state`. Falcon's TLS setup loads only RSA keys.
-
-#### The code and the tags
-
-The one-time code and the slow tags are in the domain gem. They hold rules of the check and no state, and they need only Ruby's `openssl`, which is part of the standard library the domain may load.
-
-- `Proof::OneTimeCode` reads a code as Crockford's Base32, in lowercase with no hyphen, so every way of typing one code is one value, and refuses any other text without repeating it. It draws a new code's characters from the random source it is given. Its `==` compares with `OpenSSL.fixed_length_secure_compare`, and its `inspect` leaves the characters out. How long a code works and how many wrong attempts void it are kept by the server that issued it, so the value holds neither.
-- `Proof::SlowTag.sign_in`, `.join`, and `.server` compute `T`, `J`, and `S`. Each takes a `Proof::OneTimeCode`, never text, so a code is read before scrypt sees it. `Proof::LengthPrefixed` writes each salt field after its length in 8 bytes, the label first. The fingerprint goes in as the 32 bytes of its hash, read from the `sha256//` form that `Proof::Server::Identity#fingerprint` gives, and the runner's key as the bytes its join request carries. A nonce is 16 bytes. A tag is 32 bytes, checked when it is read from bytes, and two tags compare with `OpenSSL.fixed_length_secure_compare`.
-- `Proof::SlowTag::COST` holds the parameters, and no public method takes a cost. `Proof::TagMaker`, a private constant of `Proof`, computes the tags at the cost it holds. `Proof::SlowTag` makes one at `COST`, and `Proof::Testing::QUICK_TAGS` is one at N=2, r=1, p=1, which only the tests and the examples load.
-
-Both comparisons use `OpenSSL.fixed_length_secure_compare`. Each value checks its length when it is built, so the two sides of a comparison always have one length, and `OpenSSL.secure_compare` would hash both first to hide a length that isn't secret.
-
-Options weighed:
-
-- The code and the tags in `lib/proof`, behind a port of the domain: a port with one adapter and nothing to swap, since the domain may load `openssl`, and the domain's values would leave a code's comparison to each caller.
-- A cost passed to each method, with `COST` as its default: any caller could pass another, a value a server sent among them.
-- A test cost set in the process, by a variable or a method the tests call: the code that computes every tag would read it, in production too.
-
-#### The runner's token, encrypted to its key
-
-`Proof::RunnerKey`, in `lib/proof`, is a runner's EC P-256 key, on the curve of the server's key. `generate` makes it on the runner, and `read` reads the public key, as DER, from a join request on the server. It refuses any bytes but the DER of an EC P-256 public key with the curve named and the point uncompressed, which it builds from the key it read and compares with the bytes it was given, whatever form the OpenSSL build writes a key back in: OpenSSL also reads PEM, a private key, a compressed point, and a curve's parameters spelled out, and the tags are over the bytes the request carried. `public_der` gives the bytes that the join request carries and that `J` and `S` are over. `encrypt` and `decrypt` call `Proof::TokenCipher`, a private constant of `Proof`, which composes Ruby's `openssl`:
-
-1. `encrypt` makes an ephemeral P-256 key for the token alone, and ECDH gives the secret it shares with the runner's key.
-2. HKDF-SHA256, with an empty salt, makes a 32-byte key from that secret over `Proof::LengthPrefixed` fields: the label `proof runner token`, the ephemeral key's DER, and the runner key's DER. A token encrypted to one key never decrypts with another's.
-3. AES-256-GCM encrypts the token with a random 12-byte nonce and no associated data. `Proof::EncryptedToken` holds the ephemeral key, the nonce, the ciphertext, and the 16-byte tag.
-
-`decrypt` raises `Proof::TokenDecryptionError` for a token encrypted to another key and for any field changed, with one message for every cause and no `cause` behind it, and `Proof::RunnerKeyError` for a public key alone. `Proof::EncryptedToken` refuses a tag that isn't 16 bytes when it is built, because Ruby's `openssl` checks as few bytes of a tag as it is given: a tag cut to 4 bytes decrypted in a measurement. A test decrypts a token encrypted by hand with the shared secret of RFC 5903's P-256 exchange, so the format can't change unnoticed.
-
-They are in `lib/proof`, not the domain gem, because making a key and a nonce draws random numbers inside OpenSSL, and the domain never draws a random number itself. No port is needed, because the use cases that call them are in `lib/proof` too.
-
-Options weighed:
-
-- X25519 for the runner's key: Ruby's `openssl` has it, but the server's key is P-256, and with one curve Proof has one kind of key.
-- A nonce of zeros, since each token has a separate key: it is safe, and a random nonce costs nothing and leaves no reader wondering.
-- The two public keys as associated data instead of in the key derivation: either binds them, and HKDF's info is where RFC 5869 puts what a key is for.
-
-#### The server's key and certificate
-
-`Proof::Server::IdentityFiles` keeps the key as `key.pem`, which only the server's account can read, and a certificate for it as `certificate.pem`, in the server's folder. On the server's first start neither file is there, and it makes both. On every start after that it reads them. Every computer and runner that trusts the server knows it by its key, and nothing re-pins by itself, so the server never replaces a key:
-
-- It makes a key only when neither file is there. It refuses a certificate whose key is missing, and the message says to put the key back, or to delete both files and have every computer and runner trust the server again.
-- `Proof::Server::KeptFile` writes each file under a temporary name, syncs it to the disk, and then links it to its name. Making a link fails when the name is taken, where a rename replaces the file, so two servers that start at once can't each write a key, and a crash can't leave a key file with no key in it. A server whose link fails because the other server's file got there first reads that file and goes on, so both start with one key and one certificate. It makes the folder, and every folder above it that isn't there, readable by the account alone, as the [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/) asks.
-- `Proof::Server::IdentityReader` reads the text of each file, and refuses a key that isn't an EC P-256 private key in PEM, a certificate that isn't PEM, and a certificate of another key, each with the file's path and what to do. `Proof::Server::IdentityRefusal` holds those messages, as `Proof::PoolFileRefusal` holds the pool file's. The certificate is the only file the server makes again: when only the key is there, it makes a certificate for the key, and the fingerprint stays the same.
-
-`Proof::Server::Identity` holds the key and a self-signed version 3 certificate for it: the server's identity, as Apple's Security framework calls a certificate with its private key. The certificate's subject is `CN=Proof server`, its serial number is 127 random bits with the top one set, and its extensions are those of a TLS server that is no certificate authority: `basicConstraints` `CA:FALSE`, `keyUsage` `digitalSignature`, and `extendedKeyUsage` `serverAuth`. Its validity has no end: its `notAfter` is 9999-12-31 23:59:59 UTC, which [RFC 5280, section 4.1.2.5](https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.5), gives a certificate with no well-defined expiration date. The command, the runners, and Git trust the pin, never the certificate's dates, so an end would only make OpenSSL refuse a key they trust. It holds no host name, because the server's address is whatever name the command and the runners reach it by. `fingerprint` gives the pin as `sha256//` and the Base64 of the SHA-256 of the public key's DER, the form `http.pinnedPubkey` takes, and a test compares it with the pin that the `openssl` command computes for the same key.
-
-Options weighed:
-
-- A new certificate for the key on every start: the pin would stay the same, but a client that keeps the certificate itself, as Git does with `http.sslCAInfo`, would refuse the next one.
-- A certificate that ends after a year, as a public certificate authority's does: nothing trusts the dates, and the server would have to renew it for no gain.
-- A key made again when its file is damaged or missing: every computer and runner would refuse the server, and nothing on the server would say why.
-- Writing each file with a rename: a second server that starts at the same moment would replace the first one's key.
 
 ### Native calls
 
@@ -461,7 +363,7 @@ What the server writes to standard error, after `proof:`, beyond what it writes 
 | --- | --- |
 | It listens | `proof: listening on port PORT, with the fingerprint sha256//...` |
 | It has stopped | `proof: stopped.` |
-| Its key or certificate can't be used | `proof: PATH ...`, with what to do, as [The server's key and certificate](#the-servers-key-and-certificate) says |
+| Its key or certificate can't be used | `proof: PATH ...`, with what to do, as [Trust](trust.md#the-servers-key-and-certificate) says |
 | Its port is taken | `proof: the server can't listen on port PORT: REASON`, with the system's text for the error, such as `Address already in use` |
 | A file it can't make or read | `proof: the server can't start: PATH: REASON`, with the system's text for the error, such as `Permission denied` |
 

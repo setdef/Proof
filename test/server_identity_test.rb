@@ -3,8 +3,9 @@
 require_relative("test_helper")
 require "openssl"
 
-# Architecture, "Certificates": the server makes an EC P-256 key with Ruby's `openssl`, and the command and every runner
-# pin the SHA-256 of its public key, in the form Git's `http.pinnedPubkey` takes.
+# docs/contributors/design/trust.md, "One fingerprint for the command, the runners, and Git": the server makes an EC
+# P-256 key with Ruby's `openssl`, and its fingerprint is the SHA-256 of its public key, in the form Git's
+# `http.pinnedPubkey` takes.
 class ServerIdentityTest < Minitest::Test
   # A key made for this test with `openssl ecparam -name prime256v1 -genkey`. It guards nothing.
   KEY = <<~PEM

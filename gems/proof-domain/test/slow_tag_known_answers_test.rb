@@ -43,14 +43,15 @@ class SlowTagKnownAnswersTest < Minitest::Test
     end
   end
 
-  # Architecture, "Certificates": "The scrypt parameters (N=2^17, r=8, p=1, 32 bytes) are constants in Proof".
+  # docs/contributors/design/trust.md, "Slow tags": "The scrypt parameters (N=2^17, r=8, p=1, 32 bytes) are constants in
+  # Proof".
   def test_the_cost_is_n_2_to_the_17_r_8_p_1_and_32_bytes
     assert_equal(Proof::SlowTag::Cost.new(n: 2 ** 17, r: 8, p: 1, length: 32), Proof::SlowTag::COST)
     assert_predicate(Proof::SlowTag::COST, :frozen?)
   end
 
-  # Architecture, "Certificates": the parameters are "never read from a server". No method that computes a tag takes
-  # a cost, and the code that computes one at another cost can't be named from outside Proof.
+  # docs/contributors/design/trust.md, "Slow tags": the parameters are "never read from a server". No method that
+  # computes a tag takes a cost, and the code that computes one at another cost can't be named from outside Proof.
   def test_no_method_that_computes_a_tag_takes_a_cost
     parameters = %i[sign_in join server].to_h { |kind| [kind, Proof::SlowTag.method(kind).parameters] }
 
@@ -64,21 +65,22 @@ class SlowTagKnownAnswersTest < Minitest::Test
     assert_raises(NameError) { Proof::TagMaker }
   end
 
-  # Architecture, "Certificates": `T = scrypt(code, salt: "proof login", nonce, F)`, with each field length-prefixed.
+  # docs/contributors/design/trust.md, "Slow tags": `T = scrypt(code, salt: "proof login", nonce, F)`, with each field
+  # length-prefixed.
   def test_a_sign_in_tag_is_scrypt_over_the_label_the_nonce_and_the_fingerprint
     expected = bytes("185e33faaf25a023c0b6bf8002033a697d50cbf1d9a3518d176db9e035fdeadd")
 
     assert_equal(expected, Proof::SlowTag.sign_in(code, nonce: NONCE, fingerprint: FINGERPRINT).bytes)
   end
 
-  # Architecture, "Certificates": `J = scrypt(c, salt: "proof join", R)`.
+  # docs/contributors/design/trust.md, "Slow tags": `J = scrypt(c, salt: "proof join", R)`.
   def test_a_join_tag_is_scrypt_over_the_label_and_the_runners_key
     expected = bytes("5dc5f3014a1b2d9f2eda58f51e628c09bc24f04cc63bb795467c1f6a08aa743c")
 
     assert_equal(expected, Proof::SlowTag.join(code, runner_key: "runner key").bytes)
   end
 
-  # Architecture, "Certificates": `S = scrypt(c, salt: "proof server", F, R)`.
+  # docs/contributors/design/trust.md, "Slow tags": `S = scrypt(c, salt: "proof server", F, R)`.
   def test_a_server_tag_is_scrypt_over_the_label_the_fingerprint_and_the_runners_key
     expected = bytes("09cc51b1d12fb36a95f1ada77f98360322b68dfd4f6af9f58c6c4f75302b386f")
 

@@ -4,7 +4,8 @@ require "minitest/mock"
 require "openssl"
 require_relative("test_helper")
 
-# Architecture, "Certificates": `RunnerKey.read` takes only the DER that `public_der` gives, on any OpenSSL build.
+# docs/contributors/design/trust.md, "The runner's token, encrypted to its key": `RunnerKey.read` takes only the DER
+# that `public_der` gives, on any OpenSSL build.
 class RunnerKeyReadingTest < Minitest::Test
   # The DER of a P-256 public key, named by its curve, with the point given as +form+.
   def encoded(key, form, curve: OpenSSL::ASN1::ObjectId("prime256v1"))
@@ -25,9 +26,9 @@ class RunnerKeyReadingTest < Minitest::Test
     ]
   end
 
-  # Architecture, "Certificates": `read` reads the DER that `public_der` gives, which the join tag and the server's tag
-  # are over. A key written any other way would give other bytes back, so it is refused with the message of any key
-  # that isn't one.
+  # docs/contributors/design/trust.md, "The runner's token, encrypted to its key": `read` reads the DER that
+  # `public_der` gives, which the join tag and the server's tag are over. A key written any other way would give other
+  # bytes back, so it is refused with the message of any key that isn't one.
   def test_a_key_written_any_other_way_is_refused
     key = OpenSSL::PKey::EC.generate("prime256v1")
 

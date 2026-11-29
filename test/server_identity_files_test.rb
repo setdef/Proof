@@ -4,9 +4,10 @@ require_relative("test_helper")
 require "openssl"
 require "tmpdir"
 
-# Issue 64 and architecture, "Certificates": the server makes its key and certificate on its first start and keeps them,
-# because every computer and runner that trusts it knows it by its key, and nothing re-pins by itself after a key
-# change. So it never makes a key while a certificate is there, and never replaces a file it finds.
+# Issue 64 and docs/contributors/design/trust.md, "The server's key and certificate": the server makes its key and
+# certificate on its first start and keeps them, because every computer and runner that trusts it knows it by its key,
+# and refuses a server with any other key. So it never makes a key while a certificate is there, and never replaces a
+# file it finds.
 class ServerIdentityFilesTest < Minitest::Test
   def setup
     @home = Dir.mktmpdir

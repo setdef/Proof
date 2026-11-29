@@ -115,8 +115,8 @@ class OneTimeCodeTest < Minitest::Test
     refute(code.eql?("q8mr2t4w"))
   end
 
-  # Architecture, "Certificates": "Codes are ... compared in constant time." Equality goes through OpenSSL's
-  # comparison of two strings of one length, which takes the same time wherever they differ.
+  # docs/contributors/design/trust.md, "Slow tags": "Codes are ... compared in constant time." Equality goes through
+  # OpenSSL's comparison of two strings of one length, which takes the same time wherever they differ.
   def test_equality_compares_in_constant_time
     compared = []
     comparison = lambda do |one, other|

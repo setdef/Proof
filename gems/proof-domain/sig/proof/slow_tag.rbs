@@ -9,7 +9,7 @@ module Proof
   # has 40 bits, few enough to try every one against a fast hash.
   #
   # This class computes the three tags of the first-trust check in
-  # `docs/contributors/design/architecture.md`, "Certificates", at a cost of about a
+  # `docs/contributors/design/trust.md`, "Slow tags", at a cost of about a
   # third of a second and 128 MiB each, so trying every code against one
   # tag takes thousands of years on one processor:
   #
@@ -115,7 +115,7 @@ module Proof
                 | (String bytes) -> instance
 
     # The tag the server keeps for one sign-in code, and that `proof login`
-    # computes over the fingerprint it saw: `T` in the architecture.
+    # computes over the fingerprint it saw: `T` in the design of trust.
     #
     # - `code`: `Proof::OneTimeCode`, the sign-in code.
     # - `nonce`: String, 16 bytes the server drew for this code alone.
@@ -140,7 +140,7 @@ module Proof
 
     # The tag a runner sends in its join request, and that the computer that
     # approves it computes for each pending request: `J` in the
-    # architecture. Compute it over each request's own key: a tag over one
+    # design of trust. Compute it over each request's own key: a tag over one
     # key never matches a request that carries another.
     #
     # - `code`: `Proof::OneTimeCode`, the runner's code.
@@ -161,7 +161,7 @@ module Proof
 
     # The tag the computer that approves a runner computes, and the runner
     # checks over the fingerprint it saw before it pins it: `S` in the
-    # architecture.
+    # design of trust.
     #
     # - `code`: `Proof::OneTimeCode`, the runner's code.
     # - `fingerprint`: String, the server's fingerprint, in the form

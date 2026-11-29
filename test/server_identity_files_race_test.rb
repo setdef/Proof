@@ -3,9 +3,9 @@
 require_relative("test_helper")
 require "tmpdir"
 
-# Issue 64 and architecture, "Certificates": two servers that start at once never each write a key, because every
-# computer and runner that trusts the server knows it by its key. The one that loses the race to write a file reads the
-# file that won, and starts with the same identity.
+# Issue 64 and docs/contributors/design/trust.md, "The server's key and certificate": two servers that start at once
+# never each write a key, because every computer and runner that trusts the server knows it by its key. The one that
+# loses the race to write a file reads the file that won, and starts with the same identity.
 class ServerIdentityFilesRaceTest < Minitest::Test
   def setup
     @folder = File.join(Dir.mktmpdir, "data", "proof", "server")

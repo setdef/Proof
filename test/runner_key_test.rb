@@ -3,8 +3,9 @@
 require_relative("test_helper")
 require "openssl"
 
-# Architecture, "Certificates": "The server sends the runner its token encrypted to `R`", with ECDH, HKDF, and AES-GCM
-# from Ruby's `openssl`, so "a relayed join request gets the attacker nothing it can read".
+# docs/contributors/design/trust.md, "The runner's token, encrypted to its key": the server encrypts the runner's token
+# to the runner's key, with ECDH, HKDF, and AES-GCM from Ruby's `openssl`, so "a relayed join request gets the attacker
+# nothing it can read".
 class RunnerKeyTest < Minitest::Test
   # The token every test here encrypts.
   TOKEN = "runner token"
@@ -35,7 +36,8 @@ class RunnerKeyTest < Minitest::Test
     assert_equal(Encoding::UTF_8, runner.decrypt(token).encoding)
   end
 
-  # Architecture, "Certificates": the token reaches nobody but the runner, so another key never decrypts it.
+  # docs/contributors/design/trust.md, "The runner's token, encrypted to its key": the token reaches nobody but the
+  # runner, so another key never decrypts it.
   def test_a_token_encrypted_to_one_key_wont_decrypt_with_another
     _, token = encrypted
 
@@ -61,8 +63,9 @@ class RunnerKeyTest < Minitest::Test
     end
   end
 
-  # Architecture, "Certificates": one message for every cause. Ruby keeps the error a rescue raises over as the new
-  # error's cause and prints it after the message, so a refusal keeps no cause that would tell one failure from another.
+  # docs/contributors/design/trust.md, "The runner's token, encrypted to its key": one message for every cause. Ruby
+  # keeps the error a rescue raises over as the new error's cause and prints it after the message, so a refusal keeps no
+  # cause that would tell one failure from another.
   def test_a_refusal_keeps_no_cause
     %i[ciphertext ephemeral_key].each do |field|
       runner, token = changed(field) { |bytes| flipped(bytes) }

@@ -4,8 +4,8 @@ require_relative("test_helper")
 
 # Checks the salt fields of a slow tag, each written after its length, so no two lists of fields give one salt.
 class LengthPrefixedTest < Minitest::Test
-  # Architecture, "Certificates": "Every salt field is length-prefixed." Fields whose boundaries shift give different
-  # bytes, where joined alone they would give one.
+  # docs/contributors/design/trust.md, "Slow tags": "Every salt field is length-prefixed." Fields whose boundaries shift
+  # give different bytes, where joined alone they would give one.
   def test_fields_whose_boundary_shifts_give_different_bytes
     refute_equal(Proof::LengthPrefixed.join("ab", "c"), Proof::LengthPrefixed.join("a", "bc"))
   end

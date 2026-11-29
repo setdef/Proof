@@ -6,9 +6,9 @@ require "socket"
 require "stringio"
 require "timeout"
 
-# Architecture, "The HTTP server" and "Certificates": the server is Falcon, which serves each connection on a fiber, over
-# TLS 1.3 only, with the server's own key. Every wait in the server has to yield, because a handler that blocks without
-# yielding stalls every request.
+# Architecture, "The HTTP server", and docs/contributors/design/trust.md: the server is Falcon, which serves each
+# connection on a fiber, over TLS 1.3 only, with the server's own key. Every wait in the server has to yield, because a
+# handler that blocks without yielding stalls every request.
 class ServerHttpsTest < Minitest::Test
   include ServerHttpsClient
 
