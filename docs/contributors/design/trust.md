@@ -24,13 +24,13 @@ The tags keep these rules:
 
 A forged tag needs the code. Searching all 2^40 codes for one tag takes about 10,590 years on one M1 Max core, at a measured 0.304 s and 128 MiB per tag, and each code lasts 15 minutes. A fresh salt per code stops any table built ahead of time. A relayed join request gets the attacker nothing it can read, because the token is encrypted to the runner's key.
 
-An adversarial review of the first draft found that one salt per server allowed a table built ahead of time, and that a relayed join request handed over a runner's token. The nonce in `T` and the token encrypted to `R` are what fix them. The review's other findings are about the steps, in #17.
-
 Options weighed:
 
 - SPAKE2 (RFC 9382), bound to the TLS exporter (RFC 9266): it leaves no offline target at all. It lost because no maintained Ruby implementation exists. Proof would have to implement an elliptic-curve protocol itself on `OpenSSL::PKey::EC::Point`, whose constant-time behavior on every platform Proof ships to is unverified. Revisit this if a maintained implementation appears, or if measured GPU rates bring a code's search under hours ([#135](https://github.com/setdef/Proof/issues/135)).
 - TLS with a pre-shared key: Ruby's `SSLContext` has no PSK support, and RFC 8446 says a low-entropy key can be searched from an observed handshake.
 - An HMAC tag: 2^40 HMACs take about 38 days on one core.
+- One salt for each server, in place of a fresh nonce for each sign-in code: an attacker could build a table of the server's tags ahead of time.
+- A runner's token sent unencrypted: a relayed join request would hand the token over.
 - A fingerprint a person compares, or a longer code: people skip the comparison, agents can't make it, and a long code can't be typed from a text console.
 
 ## One-time codes and slow tags in the domain
