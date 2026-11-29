@@ -49,6 +49,12 @@ Options weighed:
 
 No reason says that a host needs someone to sign in, because nothing a runner reports says so ([#55](https://github.com/setdef/Proof/issues/55)).
 
+The private module `WaitCheck` gives a verdict for each runner of a run's operating systems: `:fits`, or the reason the run doesn't fit there. `wait_reasons` takes the nearest reason from the verdicts of every runner, and choosing a runner takes the runners whose verdict is `:fits`. The rule for whether a run fits a runner now is written once, so a run that waits for a reason is never one that a runner could take.
+
+Options weighed:
+
+- A test of fit in `RunnerChoice` beside the verdicts: the two would be copies of one rule, and a change to one, such as to how the share counts, would make `proof status` and `place_next` disagree.
+
 ## A run no host could ever take
 
 `check` takes the fact that would queue a run, before it is stored, and raises `Proof::RunFitsNoHostError` when runners take the run's operating system and labels but none could ever have its CPUs and memory free: its host's capacity less the memory of the share, within the runner's capacity. The message has the name of the host whose worst shortfall is the smallest, and lists every resource that host lacks. A run with no runner of its operating system, or no runner with its labels, waits instead, because a runner can still connect.

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative("room")
+require_relative("wait_check")
 
 module Proof
   module RunnerChoice
@@ -19,14 +20,9 @@ module Proof
     end
 
     def self.best(queued, hosts, holding)
-      fitting = hosts.flat_map(&:spots).select { |pair| fits?(queued, pair, holding) }
+      fitting = WaitCheck.pairs_of(queued, hosts).select { |pair| WaitCheck.verdict(queued, pair, holding) == :fits }
       # The emptiest runner goes first, so runs spread out and each host keeps the most room for a person.
       fitting.min_by { |pair| emptiest_first(pair, holding) }
-    end
-
-    def self.fits?(queued, pair, holding)
-      host, runner = pair
-      runner.connected && runner.takes?(queued) && queued.resources.fits_within?(Room.free_on(host, runner, holding))
     end
 
     def self.emptiest_first(pair, holding)
