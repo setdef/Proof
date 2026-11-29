@@ -30,9 +30,9 @@ Options weighed:
 
 ## One pass over the words
 
-The parser reads the words once, left to right. `Usage::Line` holds the words still to read, the position they have reached, and the values they gave. The position holds the lineage of the command the words have reached, and the messages that word a mistake there, so a subcommand's name moves it one command down, with `Usage::Lineage#descendant`, and the parser never walks the path from the program again. The flags in scope are the command's, then the global flags in effect at it, and `-h` and `--help` answer wherever no flag of the spec has them, as usage gives them to every command.
+The parser reads the words once, left to right, and keeps a position: the lineage of the command the words have reached, and the messages that word a mistake there. A subcommand's name takes the position one command down its lineage, so the parser never walks the path from the program again.
 
-A mistake in a flag is refused when its word is read, so it comes before any mistake in what the command needs, which the parser checks once every word is read: the arguments, a required subcommand, a required group, and a flag that requires another. A request for help ends the reading where it is, with the help of the command the words had reached, as usage reads `-h`: `todo -h add` asks for the program's help.
+Because the parser reads in one pass, it finds a mistake in a flag at the command the words had reached at that word, and before any mistake in what the command needs, such as a missing argument, which only the whole line can show. Help has a trap: a request for help ends the reading where it is, with the help of the command reached so far, as usage reads `-h`. `todo -h add` asks for the program's help, not for that of `add`.
 
 Options weighed:
 
@@ -42,9 +42,11 @@ Options weighed:
 
 ## Short flags written together
 
-A word of one dash is letters, each a flag, read in order. Before any letter is read, `Usage::Scope#letters?` checks that the letters up to the first one that takes a value, or all of them when none does, each name a flag, so `-qx` and `-q-` are refused whole. The letters after that one are read one by one, as usage reads them, so a letter that names no flag is refused when it is reached, as usage refuses it when a spec says `unknown_flags "error"`: `-Cdir` and `-C/tmp/x` are mistakes ([#164](https://github.com/setdef/Proof/issues/164)). Help among the letters ends the reading there.
+A word of one dash is letters, each a flag. The gem reads them as usage 7.4.1 does, by a rule for each half of the word: the letters up to the first one that takes a value, or all of them when none does, are checked before any is read, and the letters after it are read one by one. A word with a letter the command lacks in its first half is refused whole, as typed, as in `-qx` and `-q-`. The second half has three traps:
 
-With `unknown_flags` unset, usage's default is `value`, and it binds the rest of the word, from the first letter that names no flag, to a flag that takes a value, as `-j8` binds `8`. The gem doesn't read that setting ([#158](https://github.com/setdef/Proof/issues/158)).
+- **A letter after one that takes a value is a flag, not the start of its value.** `-fd notes.txt` is `-f notes.txt -d`.
+- **A value attached to a short flag is a mistake.** usage refuses the word at the first letter that names no flag when a spec says `unknown_flags "error"`, the one setting the gem reads, so `-Cdir` and `-C/tmp/x` are mistakes, where a reader who knows getopt expects a value ([#164](https://github.com/setdef/Proof/issues/164)). With `unknown_flags` unset, usage's default is `value`, and it binds the rest of the word, from the first letter that names no flag, to a flag that takes a value, as `-j8` binds `8`. The gem doesn't read that setting ([#158](https://github.com/setdef/Proof/issues/158)).
+- **Help among the letters ends the reading there,** so a letter after it is never reached, and `-hfx` asks for help where `-fx` is a mistake.
 
 ## Mistakes and their messages
 
