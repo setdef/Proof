@@ -1,6 +1,6 @@
 # Architecture
 
-How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here.
+How Proof is built: the libraries, the layout of the code, and how the parts fit. It is the design document of each part that is built: how the part works and why. What Proof must do is in the user documentation, such as [How Proof works](../../how-proof-works.md), which is written ahead of the code, and [the decision records](../decisions/README.md) hold the architectural decisions, such as Ruby, placement without an external scheduler, Git as the transport, connections out to the server, and no root. Choices of tool and library never reach the bar for a record, so they are here. These parts have design documents of their own: [Domain values](domain-values.md).
 
 Each section states how Proof is built, then lists the options weighed and why each lost. A measurement is stated with its numbers. The words are [the glossary's](../../glossary.md).
 
@@ -19,7 +19,6 @@ Options weighed:
 
 The domain lives in a gem in this repository, `gems/proof-domain`. It has no runtime dependencies, only Ruby's standard library, and a test fails if the gem loads anything outside itself. Ruby's default gems are part of its standard library, so the test counts one at the version Ruby ships as standard wherever a bundle installed it: Falcon requires the `openssl` gem, and `Gemfile.lock` locks 4.0.2, the version Ruby 4.1.0-preview1 ships, which Bundler installs in the bundle.
 
-- Value objects are `class Foo < Data.define(...)`, each with an RBS signature. Each boundary's rules are checked in its constructor, so an invalid value can't exist.
 - Domain services receive their ports by keyword.
 - A port is an RBS interface and nothing more. Every port that stores something has an in-memory adapter and a Minitest contract module. The contract tests also cover two threads at once and reopening the store after a restart.
 
@@ -42,15 +41,6 @@ Options weighed:
 - Folders in one gem: no boundary a test can hold, so a dependency in the wrong direction goes unnoticed until someone reads the diff.
 - A separate gem for use cases: each use case has one front end, so nothing shares them, and a gem boundary would only add a version to keep in step.
 - A gem per role: the shared kernel is used by all three, and the roles never ship apart.
-
-#### Lists in messages
-
-Proof builds each list in a message of the domain or of a file reader with `Proof::ListFormat`, in the domain gem: the units and examples a `Proof::Duration` takes, and the properties and children a `Proof::KdlRefusal` says a node has. It joins items with "and" or with "or", and a serial comma before the last of three or more, as JavaScript's `Intl.ListFormat` does in English. The rule is one of the English of Proof's messages, not of any value, so it is a module apart from every value. It is in the domain because the domain's values and the readers in `lib/proof` both use it, and `lib/proof` depends on the domain, never the reverse.
-
-Options weighed:
-
-- A copy of the list rule in each message: three copies of one rule, and three tests of the comma.
-- ActiveSupport's `Array#to_sentence`: a dependency, which the domain gem can't have.
 
 ### A run as a consistency boundary
 
@@ -112,12 +102,10 @@ Options weighed:
 - **`place_next`** places one run per call, so one decision is one unit of work. It takes the queued runs earliest first, leaving out any whose cancel was asked for, and places the first one that fits a connected runner of its OS, with every label it needs, and with its CPUs and memory free. Of the runners that fit, the one with the most memory free takes it, then the one with the most CPUs free, then the first runner by name, then the first host by name.
 - **`wait_reasons`** gives each queued run that fits nowhere, and whose cancel wasn't asked for, its nearest reason, from what stops it on each runner of its operating systems: runs holding the host, then a person active there, then no connected runner that could ever take it, then no runner with its labels. A run whose operating systems have no runner waits for one to connect. No reason says that a host needs someone to sign in, because nothing a runner reports says so.
 - **`check`** takes the fact that would queue a run, before it is stored, and raises `Proof::RunFitsNoHostError` when runners take the run's OS and labels but none could ever have its CPUs and memory free: its host's capacity less the memory of the share, within the runner's capacity. Its message names the host whose worst shortfall is the smallest, and lists every resource that host lacks, each a `Proof::Shortfall`. A shortfall is the part of a requested resource that the host could never have free, and a host's worst is the largest of its own. The code compares the part a host could have, `Proof::Shortfall#fraction`, so the host whose smallest part is the largest wins, and a tie goes to the first runner by name, then the first host by name. A run with no runner of its OS, or no runner with its labels, waits instead.
-- **The private helper modules.** `MemberCheck`, `RunnerChoice`, `WaitCheck`, `ClosestHost`, `Room`, and `PoolNames` are private constants of `Proof`, and each holds code that a class needs and can't hold itself. `MemberCheck`, `RunnerChoice`, `ClosestHost`, and `PoolNames` hold a rule or service of the domain, kept apart from the class that calls it. `Room` and `WaitCheck` stay apart for a limit of the gate, and so do `RunnerChoice` and `ClosestHost`, beside their reason as domain services. RubyCritic rates a file A only while the complexity of its methods adds up to 50 or less, which is what a bullet below means by a class that would be rated B. Reek flags a method that uses none of its object's state, so a helper that takes its runs and hosts as arguments fails the gate as a private method of a class.
-  - `MemberCheck` holds the check of a value's members against a table of messages and rules, and the checks that a member is a whole number or a flag. `Host`, `Runner`, and the other values that check their members use it. It is a module because many values share it, and values made with `Data.define` can't share a superclass. The rules of a name, one or a list, are `Proof::Name`'s, which holds how names compare, so a table takes `Proof::Name.method(:valid?)` for a name.
+- **The private helper modules.** `MemberCheck` and `PoolNames` are in [Domain values](domain-values.md). `RunnerChoice`, `WaitCheck`, `ClosestHost`, and `Room` are private constants of `Proof`, and each holds code that a class needs and can't hold itself. `RunnerChoice` and `ClosestHost` hold a service of the domain, kept apart from the class that calls it. `Room` and `WaitCheck` stay apart for a limit of the gate, and so do `RunnerChoice` and `ClosestHost`, beside their reason as domain services. RubyCritic rates a file A only while the complexity of its methods adds up to 50 or less, which is what a bullet below means by a class that would be rated B. Reek flags a method that uses none of its object's state, so a helper that takes its runs and hosts as arguments fails the gate as a private method of a class.
   - `RunnerChoice` holds the choice in `place_next`: the first queued run that fits, and the runner it goes to, with the order that puts the emptiest runner first. It is a domain service, kept apart from `Placement` so that `Placement` takes the ports and writes the `Placed` fact, which with the choice is what the glossary calls to **place**. Its methods use no state of a `Placement`: they take the queued runs, the hosts, and the runs that hold resources. It stays apart for the gate too: with its methods private in `Placement`, RubyCritic rates `Placement` B, with a complexity of 77.6.
   - `ClosestHost` holds the choice in `check`: the host whose worst **shortfall** is the smallest, when none could ever take the run, and the error that has that host's name and lists its shortfalls. It is a domain service, kept apart from `Placement` so that `Placement` takes the ports and raises the error. Its methods use no state of a `Placement` either. It stays apart for the gate too: with its methods private in `Placement`, RubyCritic rates `Placement` B, with a complexity of 78.4.
   - `Room` holds a host's capacity from its runners, and what is left of resources after the runs that hold them and what the host keeps for a person. It stays apart for the gate: it isn't in `Host` because `Host` would then be rated B. The capacity rule is the glossary's rule for a host, so it can move into `Host` once `Host` no longer computes what is free on a runner.
-  - `PoolNames` holds the rules of the domain's `PoolFile` for names that its entries may not share: two hosts with one name, a runner on two hosts, and two repositories with one name. It compares each with `Proof::Name.same?`, without regard to case, and that method holds the rule for the domain and for the readers. `PoolFile` checks its members with `MemberCheck`, and these rules compare entries with one another, so they are kept apart from the members. The runners of one host are a `HostEntry` member, so `HostEntry`'s rules check them with `Proof::Name.distinct_list?`.
   - `WaitCheck` holds the verdict on one run for each runner of its operating systems, which is that the run fits or what stops it there, and groups the hosts by verdict. `WaitReason` chooses the nearest verdict, by the order of its kinds, and lists the runs that hold the hosts, because the nearest verdict is its `kind` and the runs are its `runs`. The verdicts aren't in `WaitReason` because it would then be rated B.
 
 Options weighed:
@@ -498,14 +486,6 @@ Options weighed:
 - A process group alone: a process that calls `setsid` escapes it, as measured.
 - `MemoryMax` alone: swap defeats it on a host that has swap, as measured.
 
-### Run IDs and codes
-
-Crockford Base32 is written in the domain gem. The domain has no dependencies, and [the glossary](../../glossary.md#run) says Proof reads a typed `o` as `0` and an `i` or `l` as `1`, so the decoder is part of the domain's rules.
-
-Options weighed:
-
-- A Base32 gem: adds a dependency to a gem that has none, for an alphabet and a mapping that fit in one value object.
-
 ### Where the server keeps its state
 
 On Linux and on macOS, the server keeps what it makes in one folder, `proof/server` in the data folder, and reads the pool file from `proof/pool.kdl` in the config folder, where a person edits it. The data folder is `$XDG_DATA_HOME` and the config folder is `$XDG_CONFIG_HOME`. When a variable is unset, empty, or not an absolute path, they are `~/.local/share` and `~/.config`, in the home of the account the server runs as. `Proof::Server::Paths` gives both paths for a home. The folder, and every folder above it that the server makes, can be opened by the account alone.
@@ -607,7 +587,6 @@ Use cases are plain Ruby objects. A refused rule raises a dedicated error class.
 Options weighed:
 
 - dry-operation: adds dry-monads and Zeitwerk, 63 ms to every start of the command, and its transaction support ties use cases to Sequel.
-- dry-validation: loads dry-types into the domain through dry-schema.
 - dry-system: takes 61 ms to boot an empty container, for three composition roots.
 
 #### The server process
@@ -650,7 +629,7 @@ Steep checks four targets: `lib`, the domain gem, the usage gem, and the Rake ta
 
 The Steepfile therefore holds one list of libraries and loads it in every target, and `rake steep:loads` fails the gate when any target doesn't load. It loads each target's signatures as Steep does, and names each target that fails with its first diagnostic, so the fix is one line in the list.
 
-A class made by `Data.define`, and a class that reads its attributes through `attr_reader`, define methods that Steep can't see in the Ruby, so Steep reports each method its signature declares as missing. A `# @dynamic` annotation at the end of the class body names those methods. It says what the code does, and Steep still checks everything else about the class. A `# steep:ignore` comment hides every diagnostic on the lines it wraps, so Proof uses it only where Steep can't follow the code and no annotation, signature, or rewrite helps. The annotation goes last in the body because the comment-placement check forbids a comment directly above a definition. A table such as a rule table takes a `# @type var` annotation on a local variable, which gives Steep the type of its literal before `.freeze` loses it. A `#:` assertion gives Steep a type that the method's signature, a check earlier in the method, or the structure of the call already establishes, and never a type that the code after it exists to refuse. A constructor or reader of the domain that the file readers call with whatever a KDL node holds, such as `Port.new`, `OS.new`, and `TimeLimit.read`, checks its input and declares the type it accepts, `Object?` where it takes any value; a caller with a value of the wrong type is then caught by the constructor's check and its tests, not by Steep. Every other constructor of the domain, such as `Size.new` and `Limits.new`, declares the types its callers pass, so Steep checks those callers in `lib` and in the domain gem.
+A class made by `Data.define`, and a class that reads its attributes through `attr_reader`, define methods that Steep can't see in the Ruby, so Steep reports each method its signature declares as missing. A `# @dynamic` annotation at the end of the class body names those methods. It says what the code does, and Steep still checks everything else about the class. A `# steep:ignore` comment hides every diagnostic on the lines it wraps, so Proof uses it only where Steep can't follow the code and no annotation, signature, or rewrite helps. The annotation goes last in the body because the comment-placement check forbids a comment directly above a definition. A table such as a rule table takes a `# @type var` annotation on a local variable, which gives Steep the type of its literal before `.freeze` loses it. A `#:` assertion gives Steep a type that the method's signature, a check earlier in the method, or the structure of the call already establishes, and never a type that the code after it exists to refuse.
 
 Options weighed:
 
