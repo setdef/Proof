@@ -2,19 +2,17 @@
 
 The server's process, as far as it is built, in `lib/proof/server/`: its entry point and composition root, its HTTPS, its table of requests, the pool file it watches, and the folders where it keeps its state. What the server does for the people who use Proof is in [How Proof works](../../how-proof-works.md#one-program-in-three-roles), and its key and certificate are in [Trust](trust.md#the-servers-key-and-certificate).
 
-Requiring `proof` loads none of the server's gems. `Proof::Server` loads each of its classes the first time something names it, so the command, which never serves, starts on Ruby's standard library alone. Naming `Proof::Server::Https` loads Falcon, Async, async-http, async-http-cache, async-utilization, console, the fiber-annotation, fiber-local, and fiber-storage gems, io-endpoint, io-event, io-stream, protocol-hpack, protocol-http, protocol-http1, protocol-http2, protocol-rack, and rack. That took 133 to 256 ms on an M1 Max, after 81 to 136 ms for `require "proof"`, once per start of the server. `test/server_load_test.rb` runs both in a new Ruby process, and fails when requiring Proof loads any of them, or when naming `Https` loads none.
+Requiring `proof` loads none of the server's gems, so the command, which never serves, starts on Ruby's standard library alone. `Proof::Server` loads each of its classes the first time something names it, and naming `Proof::Server::Https` loads Falcon and the gems it brings. That took 133 to 256 ms on an M1 Max, after 81 to 136 ms for `require "proof"`, once per start of the server. `test/server_load_test.rb` checks both in a new Ruby process.
 
 ## The process and its composition root
 
-`Proof::Server.serve` is the entry point of the server's process. It builds `Proof::Server::Service` and returns its exit status: 0 once the server has stopped, and 1, after the reason on standard error, when the server can't start. The service traps `INT` and `TERM`, and either stops the server, so a service manager stops it with `TERM` and a person at a terminal with Ctrl-C. It puts back the handlers the two signals had before when it returns.
+The server stops on `INT` or on `TERM`, so a service manager stops it with `TERM` and a person at a terminal with Ctrl-C. A signal handler can't take a lock, so `Proof::Server::Stop` is a pipe: the handler writes a byte to it without waiting, and the server waits for the byte in a fiber, which yields.
 
-A signal handler can't take a lock, so `Proof::Server::Stop` is a pipe: the handler writes a byte to it without waiting, and the server waits for the byte in a fiber, which yields.
+While it serves, the server turns off Ruby's warnings of experimental features, because the fiber scheduler reads and writes through `IO::Buffer`, and Ruby warns once that `IO::Buffer` is experimental, which nobody who reads the server's log can act on. The switch is Ruby's for the whole process, so the server puts it back when it returns, and code that called it keeps the warnings it had.
 
-While it serves, the service turns off Ruby's warnings of experimental features, because the fiber scheduler reads and writes through `IO::Buffer`, and Ruby warns once that `IO::Buffer` is experimental, which nobody who reads the server's log can act on. The switch is Ruby's for the whole process, so the service puts it back when it returns, and code that called it keeps the warnings it had.
+`Proof::Server::Root` is the server's composition root: plain Ruby that builds the server's objects and hands each what it needs. It reads the pool file before it listens, because the port is the pool file's, so a change to the port takes effect when the server starts again, as the pool file's page says. It listens on every address of the computer, IPv4 and IPv6, with Ruby's `Socket.tcp_server_sockets`. The server checks the pool file in a fiber beside the one that serves HTTPS.
 
-`Proof::Server::Root` is the server's composition root: plain Ruby that builds the server's objects and hands each what it needs. It reads the pool file once, before it listens, so it knows the port. It then finds or makes the server's identity, listens on that port on every address of the computer, IPv4 and IPv6, with Ruby's `Socket.tcp_server_sockets`, and builds `Proof::Server::Https` with the table of requests. A change to the port takes effect when the server starts again, as the pool file's page says. `Proof::Server::Fibers` starts the fiber scheduler, serves the HTTPS in it, checks the pool file every second in a second fiber, with a `sleep` that yields, and stops both when the stop is asked for.
-
-The server writes each line it has for a person to standard error, after `proof:`, where a service manager records them: that it listens, with the fingerprint, that it stopped, why it can't start, and what it read of the pool file.
+The server writes each line it has for a person to standard error, after `proof:`, where a service manager records them.
 
 Options weighed:
 
@@ -37,7 +35,7 @@ Options weighed:
 
 ## HTTPS
 
-`Proof::Server::Https` serves a Rack application with `Falcon::Server`, over sockets that are already listening, wrapped in io-endpoint's `BoundEndpoint` and `SSLEndpoint`. Falcon's TLS setup isn't used: it loads only RSA keys, and the server's key is EC P-256. `Https.context` makes the `OpenSSL::SSL::SSLContext`, with TLS 1.3 as both its least and its most version, and the server's identity as its certificate and key, so a client that offers only TLS 1.2 is refused in the handshake, before any request. Each connection speaks HTTP/1.1, with no ALPN: Ruby's Net::HTTP speaks nothing else, and `git` falls back to it. Falcon's HTTP cache is off, because no answer of the server's may come from a cache.
+`Proof::Server::Https` serves a Rack application with `Falcon::Server`, over sockets that are already listening. Falcon's TLS setup isn't used, because it loads only RSA keys, and the server's key is EC P-256, so `Https` makes the TLS context itself. Its least and its most version are both TLS 1.3, the version that [#17](https://github.com/setdef/Proof/issues/17) decided on for signing in, so a client that offers only TLS 1.2 is refused in the handshake, before any request. Each connection speaks HTTP/1.1, with no ALPN, because Ruby's Net::HTTP speaks nothing else, and `git` falls back to it. Falcon's HTTP cache is off, because no answer of the server's may come from a cache.
 
 Async, Falcon, and protocol-rack log through the `console` gem, which writes JSON to standard error. A refused handshake is logged as a warning with its backtrace, so a client of an older TLS, or a scanner of ports, would fill the server's log. `Https#start` sets the logger of the fiber it runs in, which every fiber it starts inherits, to one that writes only errors to the server's standard error, so an exception in a request's handler still reaches the log, and nothing outside the server's fibers changes.
 
@@ -67,7 +65,6 @@ Two traps:
 Options weighed:
 
 - Roda, Sinatra, or Hanami's router: each runs its routes in blocks that change `self`, which Steep can't check without hand-written types for the whole DSL, for a table that is a `Hash` lookup. When a path takes a parameter, such as a run's ID, the first of them to weigh is Roda, which has no dependency but Rack and comes from Sequel's maintainer.
-- Protocol::HTTP's middleware in place of Rack: `git http-backend` is a CGI program, and a Rack environment is the CGI environment it reads.
 
 ## The pool file it watches
 
