@@ -130,6 +130,23 @@ module Proof
     # ```
     def self.same?: (String one, String other) -> bool
 
+    # The earlier of the first two names in `names` that are the same, as
+    # `same?` compares them, written as that entry wrote it, or `nil` when
+    # every name differs.
+    #
+    # - `names`: an `Array` of names.
+    #
+    # ```ruby
+    # Proof::Name.repeated(["nuc", "pc", "NUC"]) # => "nuc"
+    # Proof::Name.repeated(["pc", "nuc", "NUC", "PC"]) # => "nuc"
+    # Proof::Name.repeated(["nuc", "pc"]) # => nil
+    # ```
+    def self.repeated: (Array[String] names) -> String?
+
+    # The first of `names` that is the same name as `name`, as `same?`
+    # compares them, or `nil` when none is.
+    private def self.among: (Array[String] names, String name) -> String?
+
     # A frozen copy of `value`, and raises `Proof::InvalidNameError` unless
     # `value` is a name. The message says whose name it is, what a name is, and
     # gives one that works.

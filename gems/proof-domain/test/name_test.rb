@@ -83,6 +83,27 @@ class NameTest < Minitest::Test
     assert(Proof::Name.same?("Édith", "édith"))
   end
 
+  # The repeated name is the earlier of the two, as its entry wrote it, whatever the case of the later one.
+  def test_the_earlier_of_two_names_that_are_the_same_is_the_repeated_name
+    assert_equal("nuc", Proof::Name.repeated(%w[nuc pc NUC]))
+    assert_equal("NUC", Proof::Name.repeated(%w[NUC pc nuc]))
+    assert_equal("Ünal", Proof::Name.repeated(%w[Ünal pc ünal]))
+  end
+
+  # Names that all differ repeat nothing, and neither does a list with no names.
+  def test_names_that_all_differ_have_no_repeated_name
+    assert_nil(Proof::Name.repeated(%w[nuc pc mac]))
+    assert_nil(Proof::Name.repeated(%w[nuc nuc-linux]))
+    assert_nil(Proof::Name.repeated([]))
+  end
+
+  # Of two pairs, the first to end is the first two names that are the same, so a name before that pair that is
+  # repeated later is not the one found.
+  def test_the_first_pair_to_end_is_the_one_found
+    assert_equal("b", Proof::Name.repeated(%w[a b B A]))
+    assert_equal("a", Proof::Name.repeated(%w[a a a]))
+  end
+
   # A list of names is an Array of one or more names with none written twice, so names that differ in case are still a
   # list.
   def test_an_array_of_names_with_none_written_twice_is_a_list

@@ -31,12 +31,10 @@ module Proof
 
     private def self.refuse_repeated: (Array[HostEntry | RepositoryEntry] entries, String plural, String singular) -> void
 
-    private def self.earlier_repeated: (Array[String] names) -> String?
-
-    private def self.same_name: (String name, Array[String] names) -> String?
-
     private def self.refuse_shared_runners: (Array[HostEntry] hosts) -> void
 
     private def self.refuse_shared: (String runner, Array[HostEntry] hosts) -> void
+
+    private def self.lists?: (HostEntry host, String runner) -> bool
   end
 end

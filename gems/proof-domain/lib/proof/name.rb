@@ -35,6 +35,19 @@ module Proof
       one.casecmp?(other)
     end
 
+    def self.repeated(names)
+      names.each_with_index do |name, index|
+        earlier = among(names.take(index), name)
+        return earlier if earlier
+      end
+      nil
+    end
+
+    def self.among(names, name)
+      names.find { |other| same?(other, name) }
+    end
+    private_class_method(:among)
+
     def self.read(value, what:, example:)
       raise(InvalidNameError, format(message(what, example), value)) unless valid?(value)
 
