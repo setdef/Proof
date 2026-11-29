@@ -16,7 +16,9 @@ In a mistake's message, Proof names the flag by the part of the word before any 
 
 ## Help
 
-usage-rb's parser stops at `-h` or `--help` with the help of the command the words had reached, so `proof -h run` prints the help of `proof`. [clig.dev](https://clig.dev/#help) says that `-h` and `--help` ignore any other flags and arguments, so `Proof::CommandLine::HelpAsked.over` turns a mistake in the flags or words of a command that runs into that command's help when a word before the first `--` is `-h` or `--help`: `proof run test --oss -h` prints the help of `proof run`. A mistake made before the words name such a command stands, as in `proof frob -h`. A command with subcommands, given none, prints its help, as `proof` alone does.
+[clig.dev](https://clig.dev/#help) says that `-h` and `--help` ignore any other flags and arguments, and usage-rb's parser reads them as usage does: it stops at the word, with the help of the command the words had reached. So `Proof::CommandLine::HelpAsked.over` turns a mistake in the flags or words of a command that runs into that command's help when a word before the first `--` is `-h` or `--help`.
+
+Two traps follow from where the parser stops. The help is that of the command the words had reached at `-h`, so `proof -h run` prints the help of `proof`, not of `proof run`. And a mistake made before the words name a command that runs stands, as in `proof frob -h`, because there is no command whose help could print.
 
 Options weighed:
 
@@ -25,7 +27,7 @@ Options weighed:
 
 ## The version
 
-`proof --version` has no command to hold the flag, because `proof` itself runs none. `Proof::CommandLine::VersionAsked` is a separate result beside `HelpAsked` and `Parsed`, for `--version` given to `proof` with no command. Help wins over it, so `proof --version -h` prints help. After a command that runs, as in `proof status --version`, `--version` is a global flag, and `Parsed` holds it. After a command with subcommands, as in `proof server --version`, the missing subcommand is a mistake, as `proof.usage.kdl` has it.
+`proof --version` has no command to hold the flag, because `proof` itself runs none, so `Proof::CommandLine::VersionAsked` is a separate result beside `HelpAsked` and `Parsed`. Only `proof` with no command gives it, which is a trap: after a command that runs, `--version` is the global flag the spec gives every command, so `proof status --version` is a `Parsed` of `status` that holds the flag.
 
 Options weighed:
 
@@ -36,7 +38,7 @@ Options weighed:
 
 `proof run` takes Proof's flags anywhere before `--`. The words for the task follow `--`, as for `cargo run` and `npm run` ([#18](https://github.com/setdef/Proof/issues/18)). A plain word before `--`, as in `proof run test foo`, goes to the task, as `proof.usage.kdl` reads it: `usage` can mark a word after the task as a mistake only by requiring `--`, which would also refuse `proof run lint ::: test`. The parser is tested against the spec, so it does the same. Only a flag before `--` is refused, which is where typos of Proof's flags happen.
 
-`:::` starts the next task, before or after `--`. After `--`, words go to the current task until a `:::`, the word after `:::` is the next task's name, and that task's words again follow `--`. usage-rb's parser reads every word after the first `--` as an argument's, and `Usage::Parsed#separated` gives those words apart, so `Proof::CommandLine::Tasks` reads the words before the first `--` and those after it: the first `--` after a task's name separates its words from Proof's flags, and a later `--` is one of the task's words. The words after `--` aren't flags, so `-h` there goes to the task.
+`:::` starts the next task, and the words of each task follow a `--` after its name. usage-rb's parser reads every word after the first `--` as an argument's, and `Usage::Parsed#separated` gives those words apart, so `Proof::CommandLine::Tasks` reads the words on each side of the first `--`, and looks for no separator in the words typed. Two traps follow: the first `--` after a task's name separates its words from Proof's flags, and a later `--` is one of the task's words; and the words after `--` aren't flags, so `-h` there goes to the task.
 
 Options weighed:
 
