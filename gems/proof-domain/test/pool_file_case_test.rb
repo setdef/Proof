@@ -100,6 +100,26 @@ class PoolFileCaseTest < Minitest::Test
     end
   end
 
+  # docs/contributors/design/domain-values.md, "Names": a file with a second host, a runner on two hosts, and a second
+  # repository is refused for the second host, and without it for the runner, before the second repository.
+  def test_a_file_with_several_repeats_is_refused_for_hosts_before_runners_before_repositories
+    repositories = [repository_named("lota"), repository_named("LOTA")]
+    second_host = [host_entry("nuc", %w[r1]), host_entry("pc", %w[r1]), host_entry("NUC", %w[r2])]
+    shared_runner = second_host.first(2)
+
+    assert_match(/\Atwo hosts are named "nuc"/, refusal_of(second_host, repositories))
+    assert_match(/\Athe runner "r1" is listed on the hosts "nuc" and "pc"/, refusal_of(shared_runner, repositories))
+  end
+
+  # The message of refusing a pool file with these hosts and repositories.
+  def refusal_of(hosts, repositories)
+    error = assert_raises(Proof::InvalidPoolFileError) do
+      Proof::PoolFile.new(defaults: example_defaults, hosts:, repositories:)
+    end
+
+    error.message
+  end
+
   # The pool file of hosts and repositories whose names have capitals.
   def file_with_capitals
     Proof::PoolFile.new(

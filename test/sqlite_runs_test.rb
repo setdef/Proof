@@ -56,6 +56,13 @@ class SqliteRunsTest < Minitest::Test
     assert_equal(Proof::Sqlite::FactRows::KINDS.values.to_set, kinds)
   end
 
+  # A reason the artifacts go unkept for that no run here has could be stored wrongly without a test failing.
+  def test_the_runs_through_every_fact_have_every_reason_that_artifacts_go_unkept
+    reasons = SqliteEveryRun::FACTS.grep(Proof::Run::ArtifactsNotKept).to_set(&:reason)
+
+    assert_equal(Proof::Run::ArtifactsNotKept::REASONS.to_set, reasons)
+  end
+
   # docs/contributors/design/sqlite-runs.md, "One row for each fact": a fact's time comes back equal, in UTC, to the
   # nanosecond.
   def test_a_time_comes_back_equal_and_in_utc_from_the_file

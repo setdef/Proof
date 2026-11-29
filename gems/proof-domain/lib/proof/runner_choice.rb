@@ -30,6 +30,7 @@ module Proof
       free = Room.free_on(host, runner, holding)
       [-free.megabytes, -free.cpus, runner.name, host.name]
     end
+    private_class_method(:chosen)
   end
   private_constant(:RunnerChoice)
 end

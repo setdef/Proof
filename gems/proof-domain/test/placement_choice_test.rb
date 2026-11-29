@@ -82,4 +82,9 @@ class PlacementChoiceTest < Minitest::Test
     assert_equal("aaaaa", placed_run(nuc))
     assert_nil(placed_run(nuc))
   end
+
+  # The sig declares the list of a choice private, so a caller can't build one that placement didn't choose.
+  def test_the_list_of_a_choice_is_private
+    refute_respond_to(Proof.const_get(:RunnerChoice), :chosen)
+  end
 end
