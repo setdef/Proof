@@ -43,7 +43,7 @@ Options weighed:
 - A JSON column for every fact's members: the queue position needs a column for its unique index, so a fact would have two ways of being stored, and a query couldn't use the other members as columns.
 - A table of runs next to the facts: the run's ID and queue position are already on its first fact, and a second table would have to agree with it.
 - Time as ISO 8601 text: it reads in a SQLite shell, and it needs `Time.iso8601` and a format that keeps nine digits of the second, where two integers need neither.
-- Two modules, one that writes a fact by the type of each value and one that reads it by the name of each member: a member's two directions would sit in two files that are organized two ways, so a change to how a member is stored could miss one of them, and the reader would exist only to keep the writer short enough for the quality gate.
+- Two modules, one that writes a fact by the type of each value and one that reads it by the name of each member: a member's two directions would sit in two files that are organized two ways, so a change to how a member is stored could miss one of them.
 
 ## A write adds a fact at the version read
 
