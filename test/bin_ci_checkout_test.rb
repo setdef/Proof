@@ -6,23 +6,6 @@ require_relative("bin_ci_fixtures")
 class BinCiCheckoutTest < Minitest::Test
   include BinCiFixtures
 
-  # The output of bin/ci in +project+ after it was sent SIGTERM while its gate was running, which is the fake mise
-  # that touches the file +started+.
-  def stopped_run(project, started)
-    pid, log = start_ci(project, BIN_CI_TEST_STARTED: started)
-    sleep(0.05) until File.exist?(started)
-    Process.kill("TERM", pid)
-    Process.wait(pid)
-    File.read(log)
-  end
-
-  # Asserts that the checkout that +output+ names is gone, and that the repository at +project+ has no worktree but
-  # its own.
-  def assert_checkout_removed(project, output)
-    refute_path_exists(printed(output, "dir"))
-    assert_equal(1, git(project, "worktree", "list").lines.size)
-  end
-
   def test_the_gate_runs_in_a_checkout_outside_the_repository
     project = make_project
     checkout = printed(run_ci(project).first, "dir")
@@ -32,11 +15,13 @@ class BinCiCheckoutTest < Minitest::Test
 
   def test_the_gate_checks_head_when_no_revision_is_given
     project = make_project
-    head = commit_file(project, "marker.txt", "second")
+    commit_file(project, "marker.txt", "second")
+    git(project, "switch", "--quiet", "--create", "elsewhere")
+    head = commit_file(project, "marker.txt", "third")
     write_file(project, "marker.txt", "edited")
     output, = run_ci(project)
 
-    assert_equal([head, "second"], [printed(output, "head"), printed(output, "marker")])
+    assert_equal([head, "third"], [printed(output, "head"), printed(output, "marker")])
   end
 
   def test_the_gate_checks_the_revision_it_is_given
@@ -46,6 +31,15 @@ class BinCiCheckoutTest < Minitest::Test
     output, = run_ci(project, first)
 
     assert_equal([first, "committed"], [printed(output, "head"), printed(output, "marker")])
+  end
+
+  def test_a_tag_is_checked_as_the_commit_it_names
+    project = make_project
+    commit = git(project, "rev-parse", "HEAD").chomp
+    git(project, "tag", "--annotate", "--message", "A release", "v1")
+    output, = run_ci(project, "v1")
+
+    assert_includes(output, "bin/ci: checking commit #{commit}\n")
   end
 
   def test_changes_to_the_working_tree_do_not_reach_the_gate
@@ -74,15 +68,26 @@ class BinCiCheckoutTest < Minitest::Test
     refute_includes(output, "mise exec")
   end
 
+  def test_a_revision_that_names_a_tree_is_refused
+    output, status = run_ci(make_project, "HEAD^{tree}")
+
+    refute_predicate(status, :success?)
+    assert_includes(output, "bin/ci: HEAD^{tree} is not a commit in this repository.")
+  end
+
+  def test_a_repository_that_cannot_make_a_worktree_is_named
+    project = make_project
+    write_file(project, ".git/worktrees", "a file where Git keeps a folder")
+    output, status = run_ci(project)
+
+    refute_predicate(status, :success?)
+    assert_includes(output, "bin/ci: git could not make a worktree of #{git(project, 'rev-parse', 'HEAD').chomp}.")
+    refute_includes(output, "mise exec")
+  end
+
   def test_the_checkout_is_removed_after_the_gate_ends
     project = make_project
 
     assert_checkout_removed(project, run_ci(project).first)
-  end
-
-  def test_the_checkout_is_removed_when_bin_ci_is_stopped
-    project = make_project
-
-    assert_checkout_removed(project, stopped_run(project, File.join(temporary_folder, "started")))
   end
 end

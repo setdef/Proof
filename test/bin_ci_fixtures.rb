@@ -9,7 +9,9 @@ module BinCiFixtures
 
   BIN_CI = File.expand_path("../bin/ci", __dir__)
   # A mise that prints what it was asked to run, where, with what environment, and what the checkout holds. It then
-  # fails the way a failing gate does, or, when BIN_CI_TEST_STARTED names a file, touches it and waits to be stopped.
+  # fails the way a failing gate does. When BIN_CI_TEST_SIGNALLED is set, it kills itself with SIGKILL instead. When
+  # BIN_CI_TEST_STARTED names a file, it starts a child process, writes the child's process ID to that file, and waits
+  # to be stopped.
   FAKE_MISE = <<~SH
     #!/bin/sh
     echo "mise $*"
@@ -21,9 +23,14 @@ module BinCiFixtures
     echo "workers=$PARALLEL_TEST_PROCESSORS"
     echo "bundle=$BUNDLE_PATH"
     echo "nice=$(ps -o ni= -p $$ | tr -d " ")"
+    if [ -n "$BIN_CI_TEST_SIGNALLED" ]; then
+      kill -KILL $$
+    fi
     if [ -n "$BIN_CI_TEST_STARTED" ]; then
-      touch "$BIN_CI_TEST_STARTED"
-      exec sleep 30
+      sleep 30 &
+      echo $! > "$BIN_CI_TEST_STARTED.tmp"
+      mv "$BIN_CI_TEST_STARTED.tmp" "$BIN_CI_TEST_STARTED"
+      wait
     fi
     exit 7
   SH
@@ -61,6 +68,25 @@ module BinCiFixtures
     pid, log = start_ci(project, *, **)
     _, status = Process.wait2(pid)
     [File.read(log), status]
+  end
+
+  # Asserts that the checkout that +output+ names and the folder around it are gone, and that the repository at
+  # +project+ has no worktree but its own.
+  def assert_checkout_removed(project, output)
+    checkout = printed(output, "dir")
+
+    refute_path_exists(checkout)
+    refute_path_exists(File.dirname(checkout))
+    assert_equal(1, git(project, "worktree", "list").lines.size)
+  end
+
+  # Whether the block returns true within +seconds+, which it is asked again every 50 milliseconds.
+  def eventually?(seconds: 10)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    until (done = yield) || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep(0.05)
+    end
+    done
   end
 
   # The value that the fake mise printed for +name+.

@@ -14,6 +14,12 @@ class BinCiGateTest < Minitest::Test
     assert_includes(output, "mise exec -- bundle exec rake\n")
   end
 
+  def test_a_gate_that_a_signal_ends_gives_bin_ci_the_status_a_shell_gives_it
+    _, status = run_ci(make_project, BIN_CI_TEST_SIGNALLED: 1)
+
+    assert_equal(Signal.list["KILL"] + 128, status.exitstatus)
+  end
+
   def test_mise_trusts_the_configuration_of_the_checkout
     project = make_project
     output, = run_ci(project)
