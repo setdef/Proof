@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+require_relative("git_fixtures")
+
+# Runs bin/ci in a new repository with a fake mise, for the tests of how bin/ci checks a commit and hands the gate to
+# mise.
+module BinCiFixtures
+  include GitFixtures
+
+  BIN_CI = File.expand_path("../bin/ci", __dir__)
+  # A mise that prints what it was asked to run, where, with what environment, and what the checkout holds. It then
+  # fails the way a failing gate does, or, when BIN_CI_TEST_STARTED names a file, touches it and waits to be stopped.
+  FAKE_MISE = <<~SH
+    #!/bin/sh
+    echo "mise $*"
+    echo "trusted=$MISE_TRUSTED_CONFIG_PATHS"
+    echo "dir=$(pwd -P)"
+    echo "head=$(git rev-parse HEAD)"
+    echo "marker=$(cat marker.txt)"
+    echo "untracked=$(cat untracked.txt 2>/dev/null)"
+    echo "workers=$PARALLEL_TEST_PROCESSORS"
+    echo "nice=$(ps -o ni= -p $$ | tr -d " ")"
+    if [ -n "$BIN_CI_TEST_STARTED" ]; then
+      touch "$BIN_CI_TEST_STARTED"
+      exec sleep 30
+    fi
+    exit 7
+  SH
+  private_constant(:BIN_CI, :FAKE_MISE)
+
+  # A repository that has its own copy of bin/ci and one commit, which holds marker.txt.
+  def make_project
+    folder = make_repository
+    write_file(folder, "bin/ci", File.read(BIN_CI))
+    File.chmod(0o755, File.join(folder, "bin", "ci"))
+    commit_file(folder, "marker.txt", "committed")
+    folder
+  end
+
+  # The environment of a shell that has a fake mise in front of its path, or has the +path+ instead, a BUNDLE_PATH
+  # outside the repository, and the +named+ variables.
+  def shell_with_fake_mise(path: nil, **named)
+    mise = temporary_folder
+    File.write(File.join(mise, "mise"), FAKE_MISE, perm: 0o755)
+    path ||= [mise, ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
+    variables(PATH: path, BUNDLE_PATH: File.join(temporary_folder, "bundle"), **named)
+  end
+
+  # Starts bin/ci of +project+ from another folder, with the +arguments+ and the +named+ variables. Returns its process
+  # ID and the file that gets its output.
+  def start_ci(project, *arguments, **named)
+    log = File.join(temporary_folder, "log")
+    options = { chdir: temporary_folder, out: log, err: %i[child out] }
+    command = [RbConfig.ruby, File.join(project, "bin", "ci"), *arguments]
+    [Bundler.with_unbundled_env { Process.spawn(shell_with_fake_mise(**named), *command, **options) }, log]
+  end
+
+  # The output and status of bin/ci in +project+ when it ends by itself.
+  def run_ci(project, *, **)
+    pid, log = start_ci(project, *, **)
+    _, status = Process.wait2(pid)
+    [File.read(log), status]
+  end
+
+  # The value that the fake mise printed for +name+.
+  def printed(output, name)
+    output[/^#{name}=(.*)$/, 1]
+  end
+end
