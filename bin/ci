@@ -10,7 +10,8 @@
 # a detached worktree of it in a new temporary folder outside the repository.
 # A push sends commits, so the files on disk, changed or not, never decide the
 # result, and the working tree can change while the gate runs. The worktree and
-# its folder are removed when the gate ends, however it ends.
+# its folder are removed when the gate ends, however it ends, once whatever the
+# gate left running has been stopped.
 #
 # The gate runs at a low priority and starts half as many test processes as the
 # computer has processors, so the person at the computer can keep working. CI
@@ -103,9 +104,14 @@ begin
 rescue Errno::ENOENT
   abort("bin/ci: nice or mise is not installed. Install it from https://mise.jdx.dev, then run bin/ci again.")
 ensure
-  if gate && !status
-    Process.kill("TERM", -gate)
-    Process.wait(gate)
+  if gate
+    # A check that the gate stopped, or that outlived it, would go on reading the checkout.
+    begin
+      Process.kill("TERM", -gate)
+    rescue Errno::ESRCH
+      nil
+    end
+    Process.wait(gate) unless status
   end
   system("git", "-C", root, "worktree", "remove", "--force", checkout, err: File::NULL)
   FileUtils.remove_entry(folder)

@@ -11,7 +11,8 @@ module BinCiFixtures
   # A mise that prints what it was asked to run, where, with what environment, and what the checkout holds. It then
   # fails the way a failing gate does. When BIN_CI_TEST_SIGNALLED is set, it kills itself with SIGKILL instead. When
   # BIN_CI_TEST_STARTED names a file, it starts a child process, writes the child's process ID to that file, and waits
-  # to be stopped.
+  # to be stopped. When BIN_CI_TEST_LEFTOVER names a file, it first starts a child process that outlives it, as a check
+  # that failed or was stopped can leave, and writes the child's process ID to that file.
   FAKE_MISE = <<~SH
     #!/bin/sh
     echo "mise $*"
@@ -23,6 +24,10 @@ module BinCiFixtures
     echo "workers=$PARALLEL_TEST_PROCESSORS"
     echo "bundle=$BUNDLE_PATH"
     echo "nice=$(ps -o ni= -p $$ | tr -d " ")"
+    if [ -n "$BIN_CI_TEST_LEFTOVER" ]; then
+      sleep 30 > /dev/null 2>&1 &
+      echo $! > "$BIN_CI_TEST_LEFTOVER"
+    fi
     if [ -n "$BIN_CI_TEST_SIGNALLED" ]; then
       kill -KILL $$
     fi

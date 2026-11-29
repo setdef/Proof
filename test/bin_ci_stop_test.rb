@@ -2,7 +2,8 @@
 
 require_relative("bin_ci_fixtures")
 
-# Checks what bin/ci does when it is stopped while its gate runs.
+# Checks what bin/ci stops: everything the gate started when bin/ci is stopped while its gate runs, and whatever the
+# gate leaves running when it ends.
 class BinCiStopTest < Minitest::Test
   include BinCiFixtures
 
@@ -16,6 +17,13 @@ class BinCiStopTest < Minitest::Test
     _, _, child = stopped_run
 
     assert(eventually? { !running?(child) }, "The gate's child process is still running.")
+  end
+
+  def test_a_process_the_gate_leaves_running_is_stopped_when_the_gate_ends
+    leftover = File.join(temporary_folder, "leftover")
+    run_ci(make_project, BIN_CI_TEST_LEFTOVER: leftover)
+
+    assert(eventually?(seconds: 5) { !running?(Integer(File.read(leftover))) }, "The process the gate left is running.")
   end
 
   private def running?(process_id)
