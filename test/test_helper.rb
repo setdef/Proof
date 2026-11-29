@@ -11,6 +11,8 @@ SimpleCov.start do
   cover("tasks/critic_faults.rb")
   cover("tasks/critic_gem.rb")
   cover("tasks/doc_examples.rb")
+  cover("tasks/gate_time_limit.rb")
+  cover("tasks/process_tree.rb")
   cover("tasks/release_version.rb")
   cover("tasks/steep_loads.rb")
   cover("tasks/doc_examples/**/*.rb")

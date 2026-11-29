@@ -1,6 +1,6 @@
 # Tooling
 
-The gate's code, in `tasks/`, and how the gate uses its tools: documentation, Steep, RubyCritic, RuboCop, and the stamping of a release's version. What the gate runs, and what a change has to pass, is in [CONTRIBUTING.md](../../../CONTRIBUTING.md#quality-gates). Where documentation goes, and how the examples are written, is in [the documentation style guide](../documentation_style.md).
+The gate's code, in `tasks/`, and how the gate uses its tools: its time limit, documentation, Steep, RubyCritic, RuboCop, and the stamping of a release's version. What the gate runs, and what a change has to pass, is in [CONTRIBUTING.md](../../../CONTRIBUTING.md#quality-gates). Where documentation goes, and how the examples are written, is in [the documentation style guide](../documentation_style.md).
 
 ## The gate checks a commit
 
@@ -15,6 +15,36 @@ Options weighed:
 - `git archive` of the commit: it has no `.git`, and `rake docs:examples` fails without one. `reuse lint` passes on an archive.
 - Refusing a dirty working tree: it keeps a contributor from editing while the gate runs, and the gate then can't check a commit while the next one is written.
 - A local `git clone` of the repository: it copies more than a worktree does, for the same result.
+
+## A check that stops answering
+
+A check can crash in a way that leaves it waiting forever: Steep's type checker waited with no CPU use after one of the workers it forks died ([#169](https://github.com/setdef/Proof/issues/169)), and the gate waited on it until someone killed it by hand. Rake's default task therefore runs the gate's checks under one time limit of 15 minutes, through `GateTimeLimit`, so the limit bounds `bin/ci` on a contributor's computer and `bundle exec rake` in CI alike. The task invokes each check in a thread of its own and waits for all of them. When the limit runs out first, the task stops every process the checks started and exits with status 1. Its last lines list each check that hadn't finished, and the command that runs one alone:
+
+```text
+The gate's time limit of 15 minutes ran out before these checks finished: steep
+A check that runs this long has crashed or hung, or the computer is too busy to run it.
+Run each one alone, as in `bundle exec rake steep`, to see which.
+```
+
+The checks run at once, so the slowest one sets the gate's time. In one series of ten runs on a heavily loaded Mac, `steep check` alone took from 23 to 261 seconds, and in CI the whole gate takes under two minutes. Fifteen minutes is far past either, and it runs out before CI's job limit of 20 minutes, which also covers up to three minutes of setup, so a run in CI prints the check's name too.
+
+A check that runs in Rake's process, such as `steep:loads` or `docs:placement`, has a thread and no process of its own, and Ruby can't stop one thread safely. The task lists it with the others, and its thread ends when Rake's process exits. A check that starts a process, such as `steep` or `test:ruby`, leaves that process behind when Rake exits, and the process holds the gate's output open, so whatever reads that output would go on waiting. `ProcessTree` lists every process below Rake's with `ps`, sends each one SIGTERM, and waits up to five seconds for them to end. Steep's workers print hundreds of lines of trace as they end, so the task prints its lines after they have ended, and the lines come last, where a contributor reads them.
+
+A check that fails doesn't stop the others. The task waits for every check, then raises the first failure, so one run shows each check that fails.
+
+Traps:
+
+- The task counts one-second ticks of waiting against the limit, not the time on a clock. On macOS, `CLOCK_MONOTONIC`, which Ruby's monotonic time and the `timeout` library read, goes on counting while the computer sleeps, so a gate that slept for longer than the limit would fail as soon as the computer woke.
+- `ProcessTree` misses a process whose parent exited before the limit ran out, because by then the process has another parent. `bin/ci` stops the gate's whole process group when the gate ends, which reaches it. `bundle exec rake` run alone leaves it running.
+- `ps` lists other processes' parents on macOS and Linux. On a system without `ps`, the gate still prints the line and exits with status 1, and stops nothing.
+
+Options weighed:
+
+- A time limit for each check, where Rake starts it: each of the twelve checks would need a limit of its own, each sized to the same worst load, and each new check another. The checks run at once, so when Steep, the slowest, hangs, the gate ends no sooner than with one limit. A check that runs in Rake's process can't be stopped alone, so its limit would end the whole gate anyway.
+- A time limit for the whole gate, in `bin/ci`: CI runs `bundle exec rake`, not `bin/ci`, so CI would keep only its job limit, which ends the job without saying which check was running. `bin/ci` sees processes, not checks, so it couldn't say which check in Rake's process was still running.
+- Noticing that a check's processes have stopped using CPU: it would find a crash such as Steep's sooner, at any load. It misses a check that loops, so it still needs a time limit. A check in Rake's process shares Rake's CPU time with every other such check, so no reading of CPU time can single it out, and `ps` can't say which check started a process.
+- Rake's `multitask`, with a thread that watches it: Rake records when a task starts and nothing when it ends, so the watcher can't tell a check that is still running from one that has failed.
+- Ruby's `Timeout.timeout` around the checks: it reads the monotonic clock, so it counts sleep.
 
 ## Documentation and its examples
 
