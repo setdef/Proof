@@ -15,9 +15,11 @@ class BinCiGateTest < Minitest::Test
   end
 
   def test_mise_trusts_the_configuration_of_the_checkout
-    output, = run_ci(make_project)
+    project = make_project
+    output, = run_ci(project)
 
     assert_equal(printed(output, "dir"), printed(output, "trusted"))
+    refute_equal(project, printed(output, "trusted"))
   end
 
   def test_the_gate_runs_at_a_lower_priority_than_bin_ci_started_with

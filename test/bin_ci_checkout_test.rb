@@ -32,10 +32,11 @@ class BinCiCheckoutTest < Minitest::Test
 
   def test_the_gate_checks_head_when_no_revision_is_given
     project = make_project
-    commit_file(project, "marker.txt", "second")
+    head = commit_file(project, "marker.txt", "second")
+    write_file(project, "marker.txt", "edited")
     output, = run_ci(project)
 
-    assert_equal(git(project, "rev-parse", "HEAD").chomp, printed(output, "head"))
+    assert_equal([head, "second"], [printed(output, "head"), printed(output, "marker")])
   end
 
   def test_the_gate_checks_the_revision_it_is_given
