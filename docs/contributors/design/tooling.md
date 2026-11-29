@@ -6,11 +6,13 @@ The gate's code, in `tasks/`, and how the gate uses its tools: documentation, St
 
 `bin/ci` checks a commit: `HEAD`, or the revision given as its one argument. It makes a detached `git worktree` of the commit in a new temporary folder outside the repository, runs `bundle exec rake` there, and removes the worktree and the folder when the gate ends, whether it passes, fails, or is stopped. A push sends commits, so a pass that rests on files on disk can be a pass for files the pushed commit doesn't have: an unstaged change, an untracked file, or an edit made after the commit. [The Tao of Proof](../../../CONTRIBUTING.md#the-tao-of-proof) says never to report a pass that didn't happen. A separate checkout also lets a contributor keep editing, or start the next commit, while the gate runs, because nothing the gate reads changes.
 
-The checkout is a real Git checkout, so the tests' Git fixtures and `reuse lint`, which read `.git`, run as they do in CI. It is outside the repository because RuboCop and `reuse lint` read every file under the repository, and the gate would read the checkout as well as the files it checks. Stopping `bin/ci` stops the gate's whole process group before the worktree is removed, so no check is still reading the checkout when it goes.
+The checkout is a real Git checkout, so `rake docs:examples`, which lists the files it runs with `git ls-files`, runs as it does in CI. It is outside the repository because RuboCop and `reuse lint` read every file under the repository, and the gate would read the checkout as well as the files it checks. Stopping `bin/ci` stops the gate's whole process group before the worktree is removed, so no check is still reading the checkout when it goes.
+
+Two traps follow from the checkout's place. Bundler reads a relative `BUNDLE_PATH` from the folder of the `Gemfile`, which is the checkout, so `bin/ci` checks the path against the repository and gives the gate the absolute path it checked. And a `bin/ci` ended by SIGKILL can't clean up: it leaves the temporary folder and the worktree's record in `.git/worktrees`, which `git worktree prune` removes once the folder is gone.
 
 Options weighed:
 
-- `git archive` of the commit: it has no `.git`, which the tests' Git fixtures and `reuse lint` read.
+- `git archive` of the commit: it has no `.git`, and `rake docs:examples` fails without one. `reuse lint` passes on an archive.
 - Refusing a dirty working tree: it keeps a contributor from editing while the gate runs, and the gate then can't check a commit while the next one is written.
 - A local `git clone` of the repository: it copies more than a worktree does, for the same result.
 
