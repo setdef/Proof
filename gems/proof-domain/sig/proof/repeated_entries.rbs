@@ -1,0 +1,24 @@
+module Proof
+  # The rule that a pool file has one entry for each host and one for each
+  # repository.
+  #
+  # Two hosts with one name would show their runs under one name in `proof
+  # status`, and so would two repositories. Names compare without regard to
+  # case, as `Proof::Name.repeated` finds them, so `nuc` and `NUC` are one name,
+  # and the message shows the entry that came first, as it wrote the name. No
+  # entry can check this, because the rule compares one entry with the others.
+  # It is a private constant of `Proof`.
+  module RepeatedEntries
+    # The message for two entries with one name, which `format` fills in with
+    # what the entries are, the singular of it, and their name.
+    MESSAGE: String
+
+    # Raises `Proof::InvalidPoolFileError` when two of `entries` have one name,
+    # without regard to case. The message shows the entries' name and what to do.
+    #
+    # - `entries`: Array of `Proof::HostEntry` or `Proof::RepositoryEntry`.
+    # - `plural`: String, what the entries are, such as `"hosts"`.
+    # - `singular`: String, what one entry is, such as `"host"`.
+    def self.refuse: (Array[HostEntry | RepositoryEntry] entries, String plural, String singular) -> void
+  end
+end

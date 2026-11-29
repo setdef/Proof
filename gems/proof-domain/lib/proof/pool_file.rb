@@ -4,10 +4,11 @@ require_relative("host_entry")
 require_relative("host_settings")
 require_relative("limits")
 require_relative("member_check")
-require_relative("pool_names")
 require_relative("port")
+require_relative("repeated_entries")
 require_relative("repository_entry")
 require_relative("retention")
+require_relative("shared_runners")
 
 module Proof
   class PoolFile < Data.define(:port, :retention, :limits, :defaults, :hosts, :repositories)
@@ -45,7 +46,9 @@ module Proof
       # checked has found a list of host entries and a list of repository entries, which Steep can't know.
       hosts = settings.fetch(:hosts) #: Array[HostEntry]
       repositories = settings.fetch(:repositories) #: Array[RepositoryEntry]
-      PoolNames.refuse_repeats(hosts, repositories)
+      RepeatedEntries.refuse(hosts, "hosts", "host")
+      SharedRunners.refuse(hosts)
+      RepeatedEntries.refuse(repositories, "repositories", "repository")
       super(**settings, hosts: hosts.dup.freeze, repositories: repositories.dup.freeze)
       # A host with no budget in its entry or in the defaults is refused when it is resolved.
       resolved_hosts

@@ -5,7 +5,7 @@ require_relative("test_helper")
 
 # Checks that the pool file compares the names of hosts, runners, and repositories without regard to case, and keeps
 # each as its entry writes it.
-class PoolNamesCaseTest < Minitest::Test
+class PoolFileCaseTest < Minitest::Test
   include PoolFileHelper
 
   # The message of refusing a pool file with these hosts, with the defaults that give each a budget.

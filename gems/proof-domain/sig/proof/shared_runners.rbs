@@ -1,0 +1,25 @@
+module Proof
+  # The rule that a runner is listed on one host.
+  #
+  # A runner is one operating system on one host. A runner name on two hosts
+  # would count that runner's CPUs and memory twice. Names compare without
+  # regard to case, as `Proof::Name.repeated` finds them, so `nuc-linux` and
+  # `NUC-Linux` are one runner. No host entry can check this, because the rule
+  # compares one host's runners with another's. It is a private constant of
+  # `Proof`.
+  module SharedRunners
+    # The message for a runner on two hosts, which `format` fills in with the
+    # runner and the two hosts.
+    MESSAGE: String
+
+    # Raises `Proof::InvalidPoolFileError` when a runner is on two of `hosts`,
+    # without regard to case. The message shows the runner as the first host
+    # wrote it, the two hosts that list it, and what to do.
+    #
+    # - `hosts`: Array of `Proof::HostEntry`.
+    def self.refuse: (Array[HostEntry] hosts) -> void
+
+    # Whether `host` lists `runner`, without regard to case.
+    private def self.lists?: (HostEntry host, String runner) -> bool
+  end
+end

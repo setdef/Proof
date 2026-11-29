@@ -20,7 +20,13 @@ Options weighed:
 
 `Proof::Name` holds the rule for the name of a host, a runner, a repository, a branch, or a task: text with at least one character that isn't white space. It holds the rule for comparing names too: names of hosts, runners, and repositories that differ only in case are one name. Every value that holds a name, and both file readers, ask it, so no second place writes either rule. A label is not a name: `Proof::Label` has a separate rule, because a label has to match what a runner offers.
 
-The private module `PoolNames` holds the rules that span a pool file's entries: two hosts with one name, a runner on two hosts, and two repositories with one name. No entry can check them, because each compares one entry with the others, so they are apart from the checks of each entry's members. The domain's `Proof::PoolFile` refuses each too, with no line, because a value holds nothing about the file it came from. The reader of the pool file refuses them first, at the line of the entry, as [Pool and project files](pool-and-project-files.md#names-shared-between-entries) describes.
+Two private modules hold the rules that span a pool file's entries. `RepeatedEntries` refuses a second host or repository with an earlier one's name, because each has one entry. `SharedRunners` refuses a runner that two hosts list, because a runner is one operating system on one host. No entry can check either, because each compares one entry with the others, so they are apart from the checks of each entry's members. Both find the repeat with `Proof::Name.repeated`, which gives the earlier name of the first two that `Proof::Name.same?` finds the same, as its entry wrote it, so the comparison is written once. The domain's `Proof::PoolFile` asks both, in this order: a second host, a runner on two hosts, then a second repository. It refuses each with no line, because a value holds nothing about the file it came from. The reader of the pool file refuses them first, at the line of the entry, as [Pool and project files](pool-and-project-files.md#names-shared-between-entries) describes.
+
+Options weighed:
+
+- One module for the rules of names between entries: it held two rules with different reasons and messages, and someone reading one had to read past the other. The reader of the pool file keeps them apart for the same reasons.
+- Each rule searching its names for a repeat: two copies of the search, and two tests of the comparison.
+- The rules as private methods of `Proof::PoolFile`: the value of a file would hold the rules of its entries' names beside its own members' checks, and each rule could not be read or tested apart from the file.
 
 ## Settings and where each comes from
 
