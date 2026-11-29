@@ -15,9 +15,12 @@ module SqliteEveryRun
   CANCELED = Proof::Run::Canceled.new(at: AT)
   OVER_LIMIT = Proof::Run::ArtifactsNotKept.new(at: AT, reason: :over_limit)
   SHORT_OF_SPACE = Proof::Run::ArtifactsNotKept.new(at: AT, reason: :short_of_space)
+  NO_MATCH = Proof::Run::ArtifactsNotKept.new(at: AT, reason: :no_match)
+  REFUSED_PATH = Proof::Run::ArtifactsNotKept.new(at: AT, reason: :refused_path)
+  LARGEST_EXIT_STATUS = Proof::Run::CommandEnded.new(at: AT, exit_status: 4_294_967_295)
   QUEUED_FOR_TWO_SYSTEMS = Proof::Run::Queued.new(
     at: AT,
-    position: 7,
+    position: 20,
     os: [Proof::OS.new(name: :macos), Proof::OS.new(name: :linux)],
     labels: Proof::LabelSet.of("kvm", "GPU"),
     resources: Proof::Resources.new(cpus: 4, megabytes: 6144)
@@ -30,12 +33,16 @@ module SqliteEveryRun
     [PLACED, STARTED, Proof::Run::TimedOut.new(at: AT)],
     [PLACED, STARTED, Proof::Run::OutOfMemory.new(at: AT)],
     [PLACED, Proof::Run::Lost.new(at: AT), Proof::Run::ProcessesEnded.new(at: AT)],
+    [PLACED, STARTED, LARGEST_EXIT_STATUS, OUTPUT, NO_MATCH, Proof::Run::Failed.new(at: AT)],
+    [PLACED, STARTED, EXITED, OUTPUT, REFUSED_PATH, Proof::Run::Failed.new(at: AT)],
   ].freeze
   RUNS = [
     *LATER.each_with_index.map { |later, index| FIXTURES.run(id: "k7q2#{index}", position: index + 1, later:) },
     Proof::Run.new(id: FIXTURES.id("k1n6s"), facts: [QUEUED_FOR_TWO_SYSTEMS]),
   ].freeze
-  public_constant(:RUNS)
-  private_constant(:FIXTURES, :AT, :PLACED, :STARTED, :OUTPUT)
-  private_constant(:EXITED, :SIGNALED, :CANCELED, :OVER_LIMIT, :SHORT_OF_SPACE, :QUEUED_FOR_TWO_SYSTEMS, :LATER)
+  # Every fact of those runs, each once.
+  FACTS = RUNS.flat_map(&:facts).to_set.freeze
+  public_constant(:RUNS, :FACTS, :PLACED, :STARTED, :QUEUED_FOR_TWO_SYSTEMS)
+  private_constant(:FIXTURES, :AT, :OUTPUT, :EXITED, :SIGNALED, :CANCELED, :OVER_LIMIT, :SHORT_OF_SPACE, :NO_MATCH)
+  private_constant(:REFUSED_PATH, :LARGEST_EXIT_STATUS, :LATER)
 end
