@@ -16,7 +16,7 @@ Each file has its messages, because each page writes its nodes in a different wa
 
 What a node builds is apart from its form. `Proof::KdlMembers` holds, for each kind of node, a table from the name of a property or child to the member of the domain's value that it fills, and builds each member at the line of the node that gave it, so a value the domain refuses is refused there.
 
-A `Proof::KdlFile` describes one KDL file by its path, its error, its forms, and its refusal class. Each reader gives them once, and a test or a doc example takes the file from the reader, so nothing else writes them down.
+A `Proof::KdlFile` describes one KDL file to the code that reads it. Each reader gives that description once, and a test or a doc example takes the file from the reader, so nothing else writes it down.
 
 Options weighed:
 
