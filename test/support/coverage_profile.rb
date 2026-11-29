@@ -2,7 +2,8 @@
 
 require "simplecov"
 
-# The coverage the gate demands, which the test helper starts in every test process.
+# The coverage the gate demands, which the test helper starts in every test process and the test:ruby task collates once
+# the parallel workers have ended.
 SimpleCov.profiles.define(:proof) do
   # A deprecated SimpleCov setting raises instead of warning.
   deprecations(:raise)
@@ -27,5 +28,9 @@ SimpleCov.profiles.define(:proof) do
   # the merge of the workers' slices. rake test:ruby deletes the earlier
   # resultsets before it starts the workers.
   merging(ENV.key?("TEST_ENV_NUMBER"))
+  # A worker stores its slice and leaves the merge to rake test:ruby. The worker that ends first would otherwise merge
+  # the slices that exist by then, and parallel_tests tells it that its siblings have ended when one has not started
+  # yet.
+  finalize_merge(false) if ENV.key?("TEST_ENV_NUMBER")
   refuse_coverage_drop
 end
