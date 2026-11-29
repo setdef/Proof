@@ -10,13 +10,13 @@ A reader reads text and nothing else. The server reads the pool file from its di
 
 ## One description of each file's nodes
 
-Each file's nodes are data, not code. `Proof::PoolFileForms` and `Proof::ProjectFileForms` each list what every node of their file takes, one `Proof::KdlForm` apiece, so a node a page gains is a line of data. `Proof::KdlFormCheck` checks the nodes of any KDL file against its forms, in the order the file has them: a node that may not be at the top, a second node that may be given once, and each node's arguments, properties, and children.
+Each file's nodes are data, not code. `Proof::PoolFileForms` and `Proof::ProjectFileForms` each list what every node of their file takes, one `Proof::KdlForm` apiece, so a node a page gains is a line of data. One check, `Proof::KdlFormCheck`, holds the rules of a node's form for both files: where a node may be, how many times it may be given, and its arguments, properties, and children.
 
-A `Proof::KdlFile` describes one KDL file by its path, its error, its forms, and its refusal class, which has the file's messages. Each reader gives them once, as its `file`, and nothing else writes them down: a test or a doc example takes the file from the reader, as the reader does. A reader asks the `Proof::KdlFile` for the file's nodes by name, and it parses and checks the text into them.
+Each file has its messages, because each page writes its nodes in a different way. `Proof::KdlRefusal` gathers what a refusal says, such as the properties a form lists and how to write it, and `Proof::PoolFileRefusal` and `Proof::ProjectFileRefusal` word it in their page's words, with the refusals only that file has.
 
-`Proof::KdlRefusal` gathers what each refusal says, such as the properties a form lists and how to write it, and words it with the file's messages, so `Proof::PoolFileRefusal` and `Proof::ProjectFileRefusal` hold each file's messages and the refusals only that file has. The project file's refusal words three mistakes as the project file's page writes its nodes: the arguments of each node, a child with a property or a block, and a child with the name of a property.
+What a node builds is apart from its form. `Proof::KdlMembers` holds, for each kind of node, a table from the name of a property or child to the member of the domain's value that it fills, and builds each member at the line of the node that gave it, so a value the domain refuses is refused there.
 
-`Proof::KdlMembers` holds a table from the name of a property or child to the member of the domain's value that it fills and the code that builds the value. It builds each member inside the refusal's `checking`, so a value the domain refuses is refused at the line of the node that gave it. Each kind of node has a separate table, and the tables share one lookup and one refusal.
+A `Proof::KdlFile` describes one KDL file by its path, its error, its forms, and its refusal class. Each reader gives them once, and a test or a doc example takes the file from the reader, so nothing else writes them down.
 
 Options weighed:
 
