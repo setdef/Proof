@@ -45,13 +45,15 @@ module BinCiFixtures
     folder
   end
 
-  # The environment of a shell that has a fake mise in front of its path, or has the +path+ instead, a BUNDLE_PATH
-  # outside the repository, and the +named+ variables.
+  # The environment of a shell that has a fake mise in front of its path, or has the +path+ instead, and the +named+
+  # variables. BUNDLE_PATH is a folder outside the repository unless +named+ gives another, or nil, which leaves it
+  # unset.
   def shell_with_fake_mise(path: nil, **named)
     mise = temporary_folder
     File.write(File.join(mise, "mise"), FAKE_MISE, perm: 0o755)
     path ||= [mise, ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
-    variables(PATH: path, BUNDLE_PATH: File.join(temporary_folder, "bundle"), **named)
+    bundle = named.fetch(:BUNDLE_PATH) { File.join(temporary_folder, "bundle") }
+    variables(PATH: path, **named.except(:BUNDLE_PATH)).merge([["BUNDLE_PATH", bundle&.to_s]].to_h)
   end
 
   # Starts bin/ci of +project+ from another folder, with the +arguments+ and the +named+ variables. Returns its process
