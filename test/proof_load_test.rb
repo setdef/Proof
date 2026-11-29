@@ -50,8 +50,9 @@ class ProofLoadTest < Minitest::Test
   RUBY
   private_constant(:KDL_GEMS, :STORE_GEMS, :REQUIRE_PROOF, :PARSE, :OPEN_STORE)
 
-  # Architecture, "Command line": "no KDL read at run time and no `kdl` gem, so the command starts on Ruby's standard
-  # library alone." Requiring Proof loads none of the gems that `kdl` brings.
+  # docs/contributors/design/command-line.md, "One spec for the parser and the help": "no KDL read at run time and no
+  # `kdl` gem, so the command starts on Ruby's standard library alone." Requiring Proof loads none of the gems that
+  # `kdl` brings.
   def test_requiring_proof_loads_no_kdl_gem
     assert_empty(kdl_gems_in(loaded_by(REQUIRE_PROOF)))
   end

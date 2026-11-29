@@ -12,7 +12,8 @@ class CommandLineRunWordsTest < Minitest::Test
     assert_equal([task("test", "--seed", "1234")], command("run", "test", "--", "--seed", "1234").tasks)
   end
 
-  # architecture.md: "A plain word before `--`, as in `proof run test foo`, goes to the task".
+  # docs/contributors/design/command-line.md, "The words of `proof run`": "A plain word before `--`, as in `proof run
+  # test foo`, goes to the task".
   def test_a_plain_word_before_the_dashes_goes_to_the_task
     assert_equal([task("test", "foo", "--bar")], command("run", "test", "foo", "--", "--bar").tasks)
   end
@@ -40,8 +41,8 @@ class CommandLineRunWordsTest < Minitest::Test
     assert_equal([task("lint"), task("test", "x")], command("run", "lint", ":::", "test", "--", "x").tasks)
   end
 
-  # docs/contributors/design/architecture.md#command-line: the first `--` after a task's name is a separator,
-  # and a later one is a word.
+  # docs/contributors/design/command-line.md, "The words of `proof run`": the first `--` after a task's name is a
+  # separator, and a later one is a word.
   def test_a_dashes_after_a_name_separates_and_a_later_one_is_a_word
     assert_equal(
       [task("lint", "a"), task("test", "b", "--", "c")],

@@ -1,6 +1,6 @@
 # usage-rb
 
-The usage-rb gem, in `gems/usage-rb`: how it reads a command line by [usage](https://usage.jdx.dev)'s rules, and why it is shaped this way. What the gem reads of a spec, and how a program calls it, is in [its README](../../../gems/usage-rb/README.md). Proof's command line, in `lib/proof/command_line/`, is the gem's one caller.
+The usage-rb gem, in `gems/usage-rb`: how it reads a command line by [usage](https://usage.jdx.dev)'s rules, and why it is shaped this way. What the gem reads of a spec, and how a program calls it, is in [its README](../../../gems/usage-rb/README.md). Proof's command line, which is the gem's one caller, is in [The command line](command-line.md).
 
 ## A parser written for the gem
 
