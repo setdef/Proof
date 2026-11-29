@@ -69,8 +69,8 @@ class ProofLoadTest < Minitest::Test
     assert_equal(%w[rom rom-sql sequel sqlite3], loaded & %w[rom rom-sql sequel sqlite3])
   end
 
-  # Architecture, "KDL": `Proof::KdlParser` is the code that touches the gem, so the first parse loads it, and the
-  # parse works on a process that hasn't loaded the gem before.
+  # docs/contributors/design/pool-and-project-files.md, "The kdl gem": `Proof::KdlParser` is the code that touches the
+  # gem, so the first parse loads it, and the parse works on a process that hasn't loaded the gem before.
   def test_the_first_parse_loads_the_kdl_gem
     assert_includes(kdl_gems_in(loaded_by(PARSE)), "kdl")
   end
