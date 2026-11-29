@@ -81,7 +81,7 @@ Options weighed:
 
 RubyCritic's score is 100 minus 6.25 times the average cost of a file, so it is an average over the files it is given. Over the whole repository, a file of one gem moves the score of every other gem, and the average rises with how finely the files are split, even where each file is rated A. Scored alone, the files of one gem can't lift or sink the score of another. The floor of 95 may rise and never falls. A gem under it gets a better design, and no file is split or merged only for the score, because the score is a clue about the design and the per-file rules still hold.
 
-The task runs every gem before it fails, so one run names each gem that falls short, with its score and the floor, and each file or smell under it. RubyCritic writes each gem's report to `tmp/rubycritic/<gem>/report.json`, and `CriticGem` reads the score from it. The score in the report is rounded to two decimals, as RubyCritic rounds it for its `--minimum-score`, so the task and RubyCritic agree at the floor. RubyCritic has no option to fail on one file's rating or on a smell, which is why the task reads the report: `CriticFaults` lists each file rated below A and each smell.
+The task runs RubyCritic on every gem before it fails, so one run names each gem that falls short, with each of its faults. RubyCritic has no option to fail on one file's rating or on a smell, so the task reads each gem's JSON report for those. It takes the score from the report as well, rather than working it out from the files' costs: RubyCritic rounds the report's score to two decimals, as it rounds the score it checks against `--minimum-score`, so the task and RubyCritic agree at the floor.
 
 Options weighed:
 
