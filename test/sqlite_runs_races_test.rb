@@ -7,6 +7,61 @@ require_relative("support/sqlite_runs_helper")
 class SqliteRunsRacesTest < Minitest::Test
   include SqliteRunsHelper
 
+  # A logger that runs an action once, right after the store's next read, as a writer in another process would get in
+  # between a call's read and its write.
+  class AfterNextRead < Watcher
+    # Prepares to run `action` once.
+    def initialize(&action)
+      super()
+      @actions = [action]
+    end
+
+    # Runs the action after a `SELECT`, the first time.
+    def info(statement)
+      @actions.shift&.call if statement.include?("SELECT")
+    end
+  end
+
+  # The error that `FailingRead` raises.
+  class Failure < StandardError
+  end
+
+  # A logger that raises an error at its `nth` read, as a statement that fails part way through a write would.
+  class FailingRead < Watcher
+    # Prepares to raise at the `nth` `SELECT`.
+    def initialize(nth)
+      super()
+      @reads_left = nth
+    end
+
+    # Counts each `SELECT`, and raises at the last.
+    def info(statement)
+      return unless statement.include?("SELECT")
+
+      @reads_left -= 1
+      raise(Failure, statement) if @reads_left.zero?
+    end
+  end
+
+  # A logger that pauses the fiber it runs in after the first statement that has `text`, and so lets another fiber of
+  # the same thread run in the middle of a call.
+  class YieldingAfter < Watcher
+    # Prepares to pause after a statement that has `text`.
+    def initialize(text)
+      super()
+      @text = text
+    end
+
+    # Pauses the fiber, the first time.
+    def info(statement)
+      return unless @text && statement.include?(@text)
+
+      @text = nil
+      Fiber.yield
+    end
+  end
+  private_constant(:AfterNextRead, :Failure, :FailingRead, :YieldingAfter)
+
   # A writer that reads and then loses the race gets the error the contract names, and nothing it wrote is stored.
   def test_a_fact_added_between_the_read_and_the_write_changes_the_run
     runs = FIXTURES.storing(build_runs, FIXTURES.run)

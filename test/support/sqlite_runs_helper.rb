@@ -6,13 +6,13 @@ require "sequel"
 require "tmpdir"
 
 # What the tests of the store of runs on SQLite share: a store over a file in a folder of its own, a second connection
-# to the file as another process would have, and loggers that stand in for another writer.
+# to the file as another process would have, and the loggers that make a call pause.
 module SqliteRunsHelper
   FIXTURES = Proof::Testing::RunFixtures
   public_constant(:FIXTURES)
 
-  # The loggers below. Sequel tells a logger about each statement after the statement ran, at `info` when it worked and
-  # at `error` when the database refused it.
+  # The base of the loggers here and in the tests that use them. Sequel tells a logger about each statement after the
+  # statement ran, at `info` when it worked and at `error` when the database refused it.
   class Watcher
     # Ignores a refused statement.
     def error(_statement); end
@@ -26,60 +26,6 @@ module SqliteRunsHelper
     # Pauses after a `SELECT`.
     def info(statement)
       sleep(0.02) if statement.include?("SELECT")
-    end
-  end
-
-  # A logger that runs an action once, right after the store's next read, as a writer in another process would get in
-  # between a call's read and its write.
-  class AfterNextRead < Watcher
-    # Prepares to run `action` once.
-    def initialize(&action)
-      super()
-      @actions = [action]
-    end
-
-    # Runs the action after a `SELECT`, the first time.
-    def info(statement)
-      @actions.shift&.call if statement.include?("SELECT")
-    end
-  end
-
-  # The error that `FailingRead` raises.
-  class Failure < StandardError
-  end
-
-  # A logger that raises an error at its `nth` read, as a statement that fails part way through a write would.
-  class FailingRead < Watcher
-    # Prepares to raise at the `nth` `SELECT`.
-    def initialize(nth)
-      super()
-      @reads_left = nth
-    end
-
-    # Counts each `SELECT`, and raises at the last.
-    def info(statement)
-      return unless statement.include?("SELECT")
-
-      @reads_left -= 1
-      raise(Failure, statement) if @reads_left.zero?
-    end
-  end
-
-  # A logger that pauses the fiber it runs in after the first statement that has `text`, and so lets another fiber of
-  # the same thread run in the middle of a call.
-  class YieldingAfter < Watcher
-    # Prepares to pause after a statement that has `text`.
-    def initialize(text)
-      super()
-      @text = text
-    end
-
-    # Pauses the fiber, the first time.
-    def info(statement)
-      return unless @text && statement.include?(@text)
-
-      @text = nil
-      Fiber.yield
     end
   end
 
