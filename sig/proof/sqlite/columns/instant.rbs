@@ -1,0 +1,18 @@
+module Proof
+  module Sqlite
+    module Columns
+      # A time as two integers: whole seconds since 1970, and the nanoseconds
+      # past them. It comes back equal, in UTC, to the nanosecond, whatever its
+      # zone or year.
+      #
+      # Use it through `Proof::Sqlite::Columns`.
+      module Instant
+        # The `at_seconds` and `at_nanoseconds` columns that hold `value`.
+        def self.columns: (Symbol member, value value) -> row
+
+        # The time in the `at_seconds` and `at_nanoseconds` columns of `row`.
+        def self.value: (Symbol member, row row) -> value
+      end
+    end
+  end
+end

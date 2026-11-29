@@ -1,0 +1,16 @@
+module Proof
+  module Sqlite
+    module Columns
+      # A reason as the text of its name.
+      #
+      # Use it through `Proof::Sqlite::Columns`.
+      module Word
+        # The column `member`, holding the name of `value`.
+        def self.columns: (Symbol member, value value) -> row
+
+        # The reason in the column `member` of `row`.
+        def self.value: (Symbol member, row row) -> value
+      end
+    end
+  end
+end

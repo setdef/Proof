@@ -1,0 +1,38 @@
+module Proof
+  module Sqlite
+    # The stored form of each member of a fact, in one table.
+    #
+    # A row of the `facts` table holds a fact's members as columns, and most
+    # members don't fit a column as they are. If the code that writes a member
+    # sat in one file and the code that reads it back in another, a change to
+    # one direction could miss the other.
+    #
+    # This module holds the table from each member of a fact to its stored
+    # form, a module that gives the member's value as columns and reads it back
+    # from a row. A member that the table lacks has a column named for it,
+    # with its value as it is.
+    #
+    # Use it through `Proof::Sqlite::FactRows`.
+    module Columns
+      # What a member of a fact holds: a time, a set of operating systems, a
+      # set of labels, resources, a reason, or a value a column holds as it is.
+      type value = Time | Set[OS] | LabelSet | Resources | Symbol | String | Integer | nil
+
+      # What a stored form gives. Both directions of a member are in one form.
+      interface _Form
+        # The columns that hold `value`, the value of `member`.
+        def columns: (Symbol member, value value) -> row
+
+        # The value of `member` that `row` holds.
+        def value: (Symbol member, row row) -> value
+      end
+
+      # The stored form of each member that a column can't hold as it is, by
+      # the name of the member.
+      TABLE: Hash[Symbol, _Form]
+
+      # The stored form of `member`.
+      def self.of: (Symbol member) -> _Form
+    end
+  end
+end

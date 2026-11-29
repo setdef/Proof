@@ -1,0 +1,16 @@
+module Proof
+  module Sqlite
+    module Columns
+      # Resources as a column for the CPUs and a column for the megabytes.
+      #
+      # Use it through `Proof::Sqlite::Columns`.
+      module Amounts
+        # The `cpus` and `megabytes` columns that hold `value`.
+        def self.columns: (Symbol member, value value) -> row
+
+        # The resources in the `cpus` and `megabytes` columns of `row`.
+        def self.value: (Symbol member, row row) -> value
+      end
+    end
+  end
+end

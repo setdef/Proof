@@ -32,6 +32,8 @@ The file has one table, `facts`, made by a ROM migration in `lib/proof/sqlite/mi
 
 Most members of a fact have a column apiece, empty in the row of a fact that lacks them. The operating systems and the labels of the fact that queues a run are JSON text, each a sorted list of names, and a row rebuilds the domain's values from them. A fact's time is two integers, whole seconds since 1970 and the nanoseconds past them, so it comes back equal, in UTC, to the nanosecond, whatever the zone or the year: a `Time` has no exact form in a column that ROM reads back, and SQLite has no type for a time.
 
+Each member's stored form is one module in `lib/proof/sqlite/columns/`, and `Proof::Sqlite::Columns` holds the table from each member to its form, as Fowler's Metadata Mapping describes. A form has two methods, one that gives the member's value as columns and one that reads it back from a row, so how a member is stored is written once, and a change to one direction can't miss the other. The fact's time goes through the table like every other member, and a member the table lacks is a column named for it. `Proof::Sqlite::FactRows` finds the class of fact by its `kind`, and asks the table about each member of it, in both directions.
+
 Every class of fact in `Proof::Run` is found by reflection, and a test fails when the domain has a fact with no sample in the tests, so a new fact can't go unstored without a failing test.
 
 A read rebuilds every run it needs, so the cost of listing the queue, and of the runs that hold resources, grows with the number of facts stored.
@@ -41,6 +43,7 @@ Options weighed:
 - A JSON column for every fact's members: the queue position needs a column for its unique index, so a fact would have two ways of being stored, and a query couldn't use the other members as columns.
 - A table of runs next to the facts: the run's ID and queue position are already on its first fact, and a second table would have to agree with it.
 - Time as ISO 8601 text: it reads in a SQLite shell, and it needs `Time.iso8601` and a format that keeps nine digits of the second, where two integers need neither.
+- Two modules, one that writes a fact by the type of each value and one that reads it by the name of each member: a member's two directions would sit in two files that are organized two ways, so a change to how a member is stored could miss one of them, and the reader would exist only to keep the writer short enough for the quality gate.
 
 ## A write adds a fact at the version read
 

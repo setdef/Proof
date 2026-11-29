@@ -1,0 +1,16 @@
+module Proof
+  module Sqlite
+    module Columns
+      # A set of labels as JSON text: a list of their names, sorted.
+      #
+      # Use it through `Proof::Sqlite::Columns`.
+      module Labels
+        # The column `member`, holding the names of the labels in `value`.
+        def self.columns: (Symbol member, value value) -> row
+
+        # The labels in the column `member` of `row`.
+        def self.value: (Symbol member, row row) -> value
+      end
+    end
+  end
+end

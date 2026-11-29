@@ -1,0 +1,17 @@
+module Proof
+  module Sqlite
+    module Columns
+      # A value that a column holds as it is, in the column named for the
+      # member.
+      #
+      # Use it through `Proof::Sqlite::Columns`.
+      module Plain
+        # The column `member`, holding `value`.
+        def self.columns: (Symbol member, value value) -> row
+
+        # The value in the column `member` of `row`.
+        def self.value: (Symbol member, row row) -> value
+      end
+    end
+  end
+end

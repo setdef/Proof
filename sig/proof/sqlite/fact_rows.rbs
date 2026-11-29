@@ -7,12 +7,13 @@ module Proof
     # labels, resources, and a reason, none of which a column holds as it is.
     #
     # This module writes a fact as the columns of its row and reads the row
-    # back. The time is whole seconds since 1970 and the nanoseconds past
-    # them, as two integers, so it comes back equal, in UTC, to the
-    # nanosecond. The operating systems and the labels are JSON text, a list of
-    # names in sorted order. The resources are a column each for the CPUs and
-    # the megabytes, and the reason is the text of its name. Every other member
-    # is a column of its own name.
+    # back, each member in the stored form `Proof::Sqlite::Columns` has for it.
+    # The time is whole seconds since 1970 and the nanoseconds past them, as two
+    # integers, so it comes back equal, in UTC, to the nanosecond. The
+    # operating systems and the labels are JSON text, a list of names in sorted
+    # order. The resources are a column each for the CPUs and the megabytes,
+    # and the reason is the text of its name. Every other member is a column of
+    # its own name.
     #
     # Use it to write and read the rows of the facts table.
     #
@@ -92,14 +93,16 @@ module Proof
       # ```
       def self.fact: (row row) -> Run::Fact
 
-      # The columns that hold `fact`'s members.
+      # The message for a row whose kind isn't one of `KINDS`, with one `%p`
+      # for the kind.
+      UNKNOWN_KIND: String
+
+      # The class of fact that `row`'s kind names.
+      private def self.kind_of: (row row) -> _FactClass
+
+      # The columns that hold `fact`'s members, each in its stored form from
+      # `Proof::Sqlite::Columns`.
       private def self.columns: (Run::Fact fact) -> row
-
-      # The columns that hold one member, `value`.
-      private def self.columns_of: (Symbol member, String | Integer | Symbol | Set[OS] | LabelSet | Resources | nil value) -> row
-
-      # The JSON text of the names, in sorted order.
-      private def self.json: (Array[String] names) -> String
     end
   end
 end
